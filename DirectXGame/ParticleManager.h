@@ -23,6 +23,9 @@ public:
 	// 描画
 	void Draw();
 
+	// パーティクルをすべて消す
+	void Clear();
+
 private:
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;

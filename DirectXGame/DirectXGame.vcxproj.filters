@@ -366,5 +366,8 @@
     <ClInclude Include="FadeState.h">
       <Filter>ヘッダー ファイル\02_Scene</Filter>
     </ClInclude>
+    <ClInclude Include="StageObjectType.h">
+      <Filter>ヘッダー ファイル</Filter>
+    </ClInclude>
   </ItemGroup>
 </Project>

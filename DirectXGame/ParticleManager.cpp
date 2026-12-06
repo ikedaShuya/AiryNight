@@ -62,3 +62,11 @@ void ParticleManager::Draw() {
 		particle->Draw();
 	}
 }
+
+void ParticleManager::Clear() {
+	for (std::unique_ptr<Particle>& particle : particles_) {
+		particlePool_.push_back(std::move(particle));
+	}
+
+	particles_.clear();
+}

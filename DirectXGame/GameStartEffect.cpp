@@ -7,24 +7,26 @@ using namespace KamataEngine;
 void GameStartStagePreviewState::Update(GameStartEffect& effect) {
 	effect.countdownNumber_ = 0;
 
-	if (effect.timer_ >= effect.kStagePreviewFrame) {
+	if (effect.timer_ >= effect.stagePreviewFrame_) {
 		effect.ChangeState(std::make_unique<GameStartCountdownState>());
 	}
 }
 
 // カウントダウン状態
 void GameStartCountdownState::Update(GameStartEffect& effect) {
-	int countdownTimer = effect.timer_ - effect.kStagePreviewFrame;
+	int countdownTimer = effect.timer_ - effect.stagePreviewFrame_;
 
-	if (countdownTimer < 60) {
+	int oneCountFrame = effect.countdownFrame_ / 3;
+
+	if (countdownTimer < oneCountFrame) {
 		effect.countdownNumber_ = 3;
-	} else if (countdownTimer < 120) {
+	} else if (countdownTimer < oneCountFrame * 2) {
 		effect.countdownNumber_ = 2;
-	} else if (countdownTimer < 180) {
+	} else if (countdownTimer < effect.countdownFrame_) {
 		effect.countdownNumber_ = 1;
 	}
 
-	if (effect.timer_ >= effect.kStagePreviewFrame + effect.kCountdownFrame) {
+	if (effect.timer_ >= effect.stagePreviewFrame_ + effect.countdownFrame_) {
 		effect.ChangeState(std::make_unique<GameStartGoState>());
 	}
 }
@@ -56,7 +58,7 @@ void GameStartEffect::Initialize() {
 // 更新
 void GameStartEffect::Update() {
 
-	if (timer_ < kGameStartFrame) {
+	if (timer_ < stagePreviewFrame_ + countdownFrame_ + goFrame_) {
 		timer_++;
 	}
 
@@ -68,9 +70,17 @@ void GameStartEffect::Update() {
 		state_ = std::move(nextState_);
 	}
 
-	if (timer_ >= kGameStartFrame) {
+	if (timer_ >= stagePreviewFrame_ + countdownFrame_ + goFrame_) {
 		countdownNumber_ = 0;
 	}
+}
+
+void GameStartEffect::Restart() {
+	timer_ = 0;
+	countdownNumber_ = 0;
+
+	state_ = std::make_unique<GameStartStagePreviewState>();
+	nextState_.reset();
 }
 
 // 描画
@@ -85,4 +95,11 @@ void GameStartEffect::Draw() {
 	} else if (countdownNumber_ == 4) {
 		countdownGoSprite_->Draw();
 	}
+}
+
+// パラメータ初期化
+void GameStartEffect::ResetParameters() {
+	stagePreviewFrame_ = 60;
+	countdownFrame_ = 180;
+	goFrame_ = 30;
 }

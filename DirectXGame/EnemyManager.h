@@ -16,8 +16,18 @@ public:
 	const std::list<std::unique_ptr<Enemy>>& GetEnemies() const { return enemies_; }
 	~EnemyManager();
 
+	// 敵のパラメータ調整画面
+	void DrawDebugGui();
+
+	// 門番を倒したか
+	bool IsGateEnemyDefeated() const { return gateEnemyDefeated_; }
+
 private:
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;
 	std::list<std::unique_ptr<Enemy>> enemies_;
+
+	// 門番
+	Enemy* gateEnemy_ = nullptr;
+	bool gateEnemyDefeated_ = false;
 };

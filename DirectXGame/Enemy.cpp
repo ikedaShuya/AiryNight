@@ -39,10 +39,10 @@ bool Enemy::UpdateMovingState(const Player* player) {
 	worldTransform_.translation_.y += totalVelocity.y;
 
 	// ノックバック減衰
-	knockbackVelocity_.x *= kKnockbackAttenuation;
+	knockbackVelocity_.x *= GetParameters().knockbackAttenuation;
 
 	// 移動時間終了したら待機へ
-	if (stateTimer_ >= moveDuration_) {
+	if (stateTimer_ >= GetParameters().moveDuration) {
 		ChangeState(std::make_unique<EnemyWaitingState>());
 	}
 
@@ -55,7 +55,7 @@ bool Enemy::UpdateWaitingState() {
 	stateTimer_ += 1.0f / 60.0f;
 
 	// 待機時間終了したら移動へ戻る
-	if (stateTimer_ >= waitDuration_) {
+	if (stateTimer_ >= GetParameters().waitDuration) {
 		ChangeState(std::make_unique<EnemyMovingState>());
 	}
 
@@ -72,13 +72,18 @@ bool EnemyWaitingState::Update(Enemy& enemy, const Player* player) {
 bool Enemy::UpdateFallingState() {
 
 	// 重力で落下
-	fallSpeed_ -= kGravity;
+	fallSpeed_ -= GetParameters().gravity;
+
+	// 落下速度の制限
+	if (fallSpeed_ < -GetParameters().maxFallSpeed) {
+		fallSpeed_ = -GetParameters().maxFallSpeed;
+	}
 
 	float currentY = worldTransform_.translation_.y;
 	float nextY = currentY + fallSpeed_;
 
-	float currentBottom = currentY - kHeight / 2.0f;
-	float nextBottom = nextY - kHeight / 2.0f;
+	float currentBottom = currentY - GetParameters().height / 2.0f;
+	float nextBottom = nextY - GetParameters().height / 2.0f;
 
 	bool landed = false;
 
@@ -92,15 +97,15 @@ bool Enemy::UpdateFallingState() {
 
 				MapChipField::Rect rect = mapChipField_->GetRectByIndex(x, y);
 
-				float enemyLeft = worldTransform_.translation_.x - kWidth / 2.0f;
-				float enemyRight = worldTransform_.translation_.x + kWidth / 2.0f;
+				float enemyLeft = worldTransform_.translation_.x - GetParameters().width / 2.0f;
+				float enemyRight = worldTransform_.translation_.x + GetParameters().width / 2.0f;
 
 				if (enemyRight <= rect.left || enemyLeft >= rect.right) {
 					continue;
 				}
 
 				if (currentBottom >= rect.top && nextBottom <= rect.top) {
-					worldTransform_.translation_.y = rect.top + kHeight / 2.0f;
+					worldTransform_.translation_.y = rect.top + GetParameters().height / 2.0f;
 					fallSpeed_ = 0.0f;
 					landed = true;
 					break;
@@ -121,7 +126,7 @@ bool Enemy::UpdateFallingState() {
 	}
 
 	// マップの外まで落ちた場合
-	if (worldTransform_.translation_.y < -10.0f) {
+	if (worldTransform_.translation_.y < GetParameters().fallDeathY) {
 		isDead_ = true;
 		ChangeState(std::make_unique<EnemyDeadState>());
 	}
@@ -164,7 +169,9 @@ void Enemy::Initialize(Model* model, Camera* camera, const Vector3& position) {
 	worldTransform_.rotation_.y = std::numbers::pi_v<float> * 3.0f / 2.0f;
 
 	// 速度を設定する
-	velocity_ = {-kWalkSpeed, 0, 0};
+	velocity_ = {-GetParameters().walkSpeed, 0, 0};
+
+	hp_ = GetParameters().maxHp;
 
 	walkTimer_ = 0.0f;
 
@@ -193,35 +200,32 @@ void Enemy::Update(const Player* player) {
 	}
 
 	// 首フリフリ等の処理
-	if (state_->CanTurnHead() && std::abs(knockbackVelocity_.x) < 0.01f) {
+	if (state_->CanTurnHead() && std::abs(knockbackVelocity_.x) < GetParameters().knockbackTurnThreshold) {
 
 		const float t = stateTimer_;
-		const float baseAngle = -1.5f;
-		const float kNeckRollAngle = 1.0f;
-		const float kNeckRollSpeed = 4.0f;
-		const float kNeckNodAngle = 0.3f;
-		const float kNeckNodSpeed = 2.0f;
-		const float kBodySwayAmount = 0.01f;
-		const float kBodySwaySpeed = 0.8f;
 
-		worldTransform_.rotation_.y = baseAngle + std::sin(t * kNeckRollSpeed) * kNeckRollAngle;
-		worldTransform_.rotation_.x = std::sin(t * kNeckNodSpeed) * kNeckNodAngle;
-		worldTransform_.translation_.x += std::sin(t * kBodySwaySpeed) * kBodySwayAmount;
+		worldTransform_.rotation_.y = GetParameters().baseAngle + std::sin(t * GetParameters().neckRollSpeed) * GetParameters().neckRollAngle;
 
-	} else if (std::abs(knockbackVelocity_.x) >= 0.01f) {
+		worldTransform_.rotation_.x = std::sin(t * GetParameters().neckNodSpeed) * GetParameters().neckNodAngle;
+
+		worldTransform_.translation_.x += std::sin(t * GetParameters().bodySwaySpeed) * GetParameters().bodySwayAmount;
+
+	} else if (std::abs(knockbackVelocity_.x) >= GetParameters().knockbackTurnThreshold) {
 
 		// ノックバック時は向き固定
-		const float baseAngle = -1.5f;
-		worldTransform_.rotation_.y = baseAngle + std::numbers::pi_v<float>;
+		worldTransform_.rotation_.y = GetParameters().baseAngle + std::numbers::pi_v<float>;
+
 		worldTransform_.rotation_.x = 0.0f;
 
 	} else {
 
 		// 停止中に首角度を戻す
-		const float returnSpeed = 0.12f;
-		worldTransform_.rotation_.y = Lerp(worldTransform_.rotation_.y, -1.5f, returnSpeed);
-		worldTransform_.rotation_.x = Lerp(worldTransform_.rotation_.x, 0.0f, returnSpeed);
+		worldTransform_.rotation_.y = Lerp(worldTransform_.rotation_.y, GetParameters().baseAngle, GetParameters().returnSpeed);
+
+		worldTransform_.rotation_.x = Lerp(worldTransform_.rotation_.x, 0.0f, GetParameters().returnSpeed);
 	}
+
+	worldTransform_.scale_ = {GetParameters().width, GetParameters().height, GetParameters().width};
 
 	WorldTransformUpdate(worldTransform_);
 }
@@ -245,8 +249,8 @@ AABB Enemy::GetAABB() const {
 
 	AABB aabb;
 
-	aabb.min = {worldPos.x - kWidth / 2.0f, worldPos.y - kHeight / 2.0f, worldPos.z - kWidth / 2.0f};
-	aabb.max = {worldPos.x + kWidth / 2.0f, worldPos.y + kHeight / 2.0f, worldPos.z + kWidth / 2.0f};
+	aabb.min = {worldPos.x - GetParameters().width / 2.0f, worldPos.y - GetParameters().height / 2.0f, worldPos.z - GetParameters().width / 2.0f};
+	aabb.max = {worldPos.x + GetParameters().width / 2.0f, worldPos.y + GetParameters().height / 2.0f, worldPos.z + GetParameters().width / 2.0f};
 
 	return aabb;
 }
@@ -259,14 +263,14 @@ bool Enemy::OnHit(const Player* player) {
 		return false;
 	}
 
-	hp_--;
+	hp_ -= player->GetPlayerAttackDamage();
 
 	// Player::LRDirection を明示する
 	float dir = (player->GetLRDirection() == Player::LRDirection::kRight) ? 1.0f : -1.0f;
 
-	knockbackVelocity_.x = dir * kKnockbackPower;
+	knockbackVelocity_.x = dir * GetParameters().knockbackPower;
 
-	invincibleTimer_ = kInvincibleFrame;
+	invincibleTimer_ = GetParameters().invincibleFrame;
 
 	if (hp_ <= 0) {
 		isDead_ = true;
@@ -290,9 +294,9 @@ void Enemy::CheckMapCollisionX(float& moveX) {
 		// 右側の壁を調べる
 		for (int i = 0; i < 2; i++) {
 
-			float offsetY = (i == 0) ? -kHeight / 2.0f : kHeight / 2.0f;
+			float offsetY = (i == 0) ? -GetParameters().height / 2.0f : GetParameters().height / 2.0f;
 
-			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX + kWidth / 2.0f, offsetY, 0);
+			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX + GetParameters().width / 2.0f, offsetY, 0);
 
 			MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);
 
@@ -300,7 +304,7 @@ void Enemy::CheckMapCollisionX(float& moveX) {
 
 				MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
 
-				moveX = rect.left - worldTransform_.translation_.x - (kWidth / 2.0f + kBlank);
+				moveX = rect.left - worldTransform_.translation_.x - (GetParameters().width / 2.0f + GetParameters().blank);
 
 				break;
 			}
@@ -311,9 +315,9 @@ void Enemy::CheckMapCollisionX(float& moveX) {
 		// 左側の壁を調べる
 		for (int i = 0; i < 2; i++) {
 
-			float offsetY = (i == 0) ? -kHeight / 2.0f : kHeight / 2.0f;
+			float offsetY = (i == 0) ? -GetParameters().height / 2.0f : GetParameters().height / 2.0f;
 
-			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX - kWidth / 2.0f, offsetY, 0);
+			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX - GetParameters().width / 2.0f, offsetY, 0);
 
 			MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);
 
@@ -321,7 +325,7 @@ void Enemy::CheckMapCollisionX(float& moveX) {
 
 				MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
 
-				moveX = rect.right - worldTransform_.translation_.x + (kWidth / 2.0f + kBlank);
+				moveX = rect.right - worldTransform_.translation_.x + (GetParameters().width / 2.0f + GetParameters().blank);
 
 				break;
 			}
@@ -350,8 +354,8 @@ bool Enemy::HasFloorAhead(float moveX) {
 	// 敵の進行方向の足元を調べる
 	Vector3 checkPosition = worldTransform_.translation_;
 
-	checkPosition.x += moveX + direction * (kWidth / 2.0f);
-	checkPosition.y -= kHeight / 2.0f + 0.15f;
+	checkPosition.x += moveX + direction * (GetParameters().width / 2.0f);
+	checkPosition.y -= GetParameters().height / 2.0f + GetParameters().floorAheadDistance;
 
 	// マップチップの番号を取得
 	MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);

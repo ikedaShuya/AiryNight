@@ -17,6 +17,8 @@ struct SceneCreateData {
 	int stageNumber = 1;
 	int playTimer = 0;
 	int defeatedEnemyCount = 0;
+	int remainingHp = 0;
+	int totalEnemyCount = 0;
 };
 
 // シーン生成を担当する基底クラス

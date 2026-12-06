@@ -19,6 +19,13 @@ void ClearSceneLayout::Save() const {
 	file << clearTitleScale_ << '\n';
 
 	for (int i = 0; i < 2; i++) {
+		file << panelPosition_[i] << '\n';
+	}
+	for (int i = 0; i < 2; i++) {
+		file << panelSize_[i] << '\n';
+	}
+
+	for (int i = 0; i < 2; i++) {
 		file << resultStagePosition_[i] << '\n';
 	}
 	for (int i = 0; i < 2; i++) {
@@ -92,6 +99,13 @@ void ClearSceneLayout::Load() {
 	file >> clearTitleScale_;
 
 	for (int i = 0; i < 2; i++) {
+		file >> panelPosition_[i];
+	}
+	for (int i = 0; i < 2; i++) {
+		file >> panelSize_[i];
+	}
+
+	for (int i = 0; i < 2; i++) {
 		file >> resultStagePosition_[i];
 	}
 	for (int i = 0; i < 2; i++) {
@@ -158,6 +172,11 @@ void ClearSceneLayout::Reset() {
 
 	clearTitleScale_ = 5.0f;
 
+	panelPosition_[0] = 390.0f;
+	panelPosition_[1] = 300.0f;
+	panelSize_[0] = 500.0f;
+	panelSize_[1] = 320.0f;
+
 	resultStagePosition_[0] = 400.0f;
 	resultStagePosition_[1] = 100.0f;
 	resultStageSize_[0] = 160.0f;
@@ -217,6 +236,12 @@ void ClearSceneLayout::EditWithImGui() {
 
 	// CLEARモデル
 	ImGui::DragFloat("CLEAR Scale", &clearTitleScale_, 0.05f, 0.1f, 20.0f);
+
+	// リザルト背景パネル
+	if (ImGui::CollapsingHeader("Panel", ImGuiTreeNodeFlags_DefaultOpen)) {
+		ImGui::DragFloat2("Panel Position", panelPosition_, 1.0f);
+		ImGui::DragFloat2("Panel Size", panelSize_, 1.0f);
+	}
 
 	// ステージ表示
 	if (ImGui::CollapsingHeader("Stage", ImGuiTreeNodeFlags_DefaultOpen)) {

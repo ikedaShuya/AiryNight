@@ -94,6 +94,9 @@ public:
 		attackTimer_ = 0;
 	}
 
+	// ゲーム再スタート時の初期化
+	void ResetForRestart(const KamataEngine::Vector3& position);
+
 	// HP監視オブザーバーを登録
 	void AddHpObserver(PlayerHpObserver* observer) {
 		if (observer == nullptr) {
@@ -103,6 +106,16 @@ public:
 		observers_.push_back(observer);
 		observer->OnHpChanged(hp_, maxHp_);
 	}
+
+	// デバッグ用GUI
+	bool DrawDebugGui();
+
+	// Combat Debug用
+	int GetContactDamage() const { return contactDamage_; }
+	int GetPlayerAttackDamage() const { return playerAttackDamage_; }
+
+	void SetContactDamage(int damage) { contactDamage_ = damage; }
+	void SetPlayerAttackDamage(int damage) { playerAttackDamage_ = damage; }
 
 private:
 
@@ -185,19 +198,18 @@ private:
 	KamataEngine::Vector3 velocity_ = {};
 
 	// 加速・減衰
-	static inline const float kAcceleration = 0.025f;
-	static inline const float kAttenuation = 0.90f;
-	static inline const float kLimitRunSpeed = 0.15f;
+	float acceleration_ = 0.025f;
+	float attenuation_ = 0.90f;
+	float limitRunSpeed_ = 0.15f;
 
 	// 重力・ジャンプ
-	static inline const float kGravityAcceleration = 0.045f;
-	static inline const float kLimitFallSpeed = 0.42f;
-	static inline const float kJumpAcceleration = 0.52f;
+	float gravityAcceleration_ = 0.045f;
+	float limitFallSpeed_ = 0.42f;
+	float jumpAcceleration_ = 0.52f;
 
 	// 接地判定
 	static inline const float kGroundHeight = 1.0f;
-	static inline const float kGroundSearchHeight = 0.06f;
-	static inline const float kBlank = 0.04f;
+	float groundSearchHeight_ = 0.06f;
 
 	bool onGround_ = false;
 
@@ -210,34 +222,33 @@ private:
 	// 旋回制御
 	float turnFirstRotationY_ = 0.0f;
 	float turnTimer_ = 0.0f;
-	static inline const float kTimeTurn = 0.3f;
+	float timeTurn_ = 0.3f;
 
 	// ============================
 	// 当たり判定・フィールド
 	// ============================
 
 	// キャラクターサイズ
-	static inline const float kWidth = 0.8f;
-	static inline const float kHeight = 0.8f;
+	float width_ = 0.8f;
+	float height_ = 0.8f;
 
 	// フィールド
 	MapChipField* mapChipField_ = nullptr;
 
 	// 接触時減衰
-	static inline const float kAttenuationLanding = 0.03f;
-	static inline const float kAttenuationWall = 0.2f;
+	float attenuationLanding_ = 0.03f;
+	float attenuationWall_ = 0.2f;
 
 	// ============================
 	// ジャンプ関連
 	// ============================
 
-	// ジャンプバッファ
 	int jumpBufferTimer_ = 0;
-	static constexpr int kJumpBufferFrame = 5;
+	int jumpBufferFrame_ = 5;
 
 	// ジャンプ回数
 	int jumpCount_ = 0;
-	static constexpr int kMaxJumpCount = 2;
+	int maxJumpCount_ = 2;
 
 	// ============================
 	// 近接攻撃関連
@@ -248,12 +259,12 @@ private:
 
 	// 攻撃タイマー
 	int attackTimer_ = 0;
-	static constexpr int kAttackFrame = 12;
+	int attackFrame_ = 12;
 
 	// 攻撃判定
-	static inline const float kAttackWidth = 1.6f;
-	static inline const float kAttackHeight = 1.6f;
-	static inline const float kAttackOffset = 0.7f;
+	float attackWidth_ = 1.6f;
+	float attackHeight_ = 1.6f;
+	float attackOffset_ = 0.7f;
 
 	// 攻撃開始時の姿勢保存
 	float attackStartPosX_ = 0.0f;
@@ -279,7 +290,7 @@ private:
 
 	// ダメージ無敵時間
 	int damageCoolTime_ = 0;
-	static constexpr int kDamageCoolTime = 60;
+	int damageCoolTimeFrame_ = 60;
 
 	// 操作可能か
 	bool isControllable_ = true;
@@ -295,4 +306,24 @@ private:
 
 	// HP監視オブザーバー
 	std::vector<PlayerHpObserver*> observers_;
+
+	// 戦闘パラメータ
+	int contactDamage_ = 20;
+	int playerAttackDamage_ = 1;
+
+	float swordOffsetX_ = 1.3f;
+
+	float secondJumpFallRate_ = 0.98f;
+
+	// 衝突・ジャンプ補正
+	float collisionBlank_ = 0.04f;
+	float wallFallRate_ = 0.9f;
+	float secondJumpPowerRate_ = 1.0f;
+
+	// 剣の攻撃判定
+	float swordHitboxLength_ = 1.0f;
+	float swordHitboxWidth_ = 0.3f;
+	float swordHitboxHeight_ = 0.8f;
+	float swordHitboxDepth_ = 0.15f;
+	float swordHitboxCenterRate_ = 0.25f;
 };

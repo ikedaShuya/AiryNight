@@ -23,7 +23,7 @@ std::unique_ptr<Scene> AiryNightSceneFactory::CreateScene(SceneType sceneType, c
 
 	case SceneType::kClear: {
 		auto scene = std::make_unique<ClearScene>();
-		scene->Initialize(data.stageNumber, data.playTimer, data.defeatedEnemyCount);
+		scene->Initialize(data.stageNumber, data.playTimer, data.defeatedEnemyCount, data.remainingHp, data.totalEnemyCount);
 		return scene;
 	}
 

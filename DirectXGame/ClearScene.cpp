@@ -31,11 +31,16 @@ void ClearSceneResultState::Update(ClearScene& clearScene) {
 // 状態変更
 void ClearScene::ChangeState(std::unique_ptr<ClearSceneState> newState) { nextState_ = std::move(newState); }
 
-void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCount) {
+void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCount, int remainingHp, int totalEnemyCount) {
 
 	stageNumber_ = stageNumber;
 
+	remainingHp_ = remainingHp;
+
 	playTimer_ = playTimer;
+
+	remainingHp_ = remainingHp;
+	totalEnemyCount_ = totalEnemyCount;
 
 	defeatedEnemyCount_ = defeatedEnemyCount;
 
@@ -161,6 +166,59 @@ void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCou
 		defeatedCountSprites_[i]->SetSize({50.0f, 65.0f});
 	}
 	layout_.Load();
+
+	// スコア計算
+	int goalScore = 300;
+	int enemyScore = 0;
+	int hpScore = 0;
+	int timeScore = 0;
+
+	// 敵の撃破率（最大250点）
+	if (totalEnemyCount_ > 0) {
+		enemyScore = defeatedEnemyCount_ * 250 / totalEnemyCount_;
+	} else {
+		enemyScore = 250;
+	}
+
+	if (enemyScore > 250) {
+		enemyScore = 250;
+	}
+
+	// 残りHP（最大250点）
+	hpScore = remainingHp_ * 250 / 20;
+
+	if (hpScore < 0) {
+		hpScore = 0;
+	}
+
+	if (hpScore > 250) {
+		hpScore = 250;
+	}
+
+	// クリアタイム（最大200点）
+	if (playTimer_ <= 7200) {
+		timeScore = 200;
+	} else if (playTimer_ <= 10800) {
+		timeScore = 150;
+	} else if (playTimer_ <= 14400) {
+		timeScore = 100;
+	} else {
+		timeScore = 50;
+	}
+
+	// 合計スコア
+	score_ = goalScore + enemyScore + hpScore + timeScore;
+
+	// ランク判定
+	if (score_ >= 900) {
+		rank_ = 'S';
+	} else if (score_ >= 750) {
+		rank_ = 'A';
+	} else if (score_ >= 500) {
+		rank_ = 'B';
+	} else {
+		rank_ = 'C';
+	}
 }
 
 void ClearScene::OnUpdate() {
@@ -192,6 +250,9 @@ void ClearScene::OnUpdate() {
 	const auto& pressSpacePosition = layout_.GetPressSpacePosition();
 	const auto& pressSpaceSize = layout_.GetPressSpaceSize();
 
+	const auto& panelPosition = layout_.GetPanelPosition();
+	const auto& panelSize = layout_.GetPanelSize();
+
 	// 調整した位置とサイズを反映
 	resultStageSprite_->SetPosition({resultStagePosition[0], resultStagePosition[1]});
 	resultStageSprite_->SetSize({resultStageSize[0], resultStageSize[1]});
@@ -201,6 +262,9 @@ void ClearScene::OnUpdate() {
 
 	resultTimeSprite_->SetPosition({resultTimePosition[0], resultTimePosition[1]});
 	resultTimeSprite_->SetSize({resultTimeSize[0], resultTimeSize[1]});
+
+	resultPanelSprite_->SetPosition({panelPosition[0], panelPosition[1]});
+	resultPanelSprite_->SetSize({panelSize[0], panelSize[1]});
 
 	for (int i = 0; i < 4; i++) {
 		timeSprites_[i]->SetPosition({timePosition[i][0], timePosition[i][1]});

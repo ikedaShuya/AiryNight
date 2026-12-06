@@ -1,5 +1,6 @@
 #include "GameScene.h"
 #include "Math.h"
+#include <string>
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -54,7 +55,7 @@ void GameScene::UpdatePlayingState() {
 	// ゴール判定
 	Vector3 playerPosition = player_->GetWorldPosition();
 
-	if (goal_.IsPlayerInGoalRange(playerPosition)) {
+	if (goal_.IsPlayerInGoalRange(playerPosition) && gateOpened_) {
 		gameClearEffect_.Start();
 		player_->SetControllable(false);
 		ChangeState(std::make_unique<GameSceneClearState>());
@@ -66,6 +67,22 @@ void GameScene::UpdatePlayingState() {
 	skyDome_->Update();
 
 	defeatedEnemyCount_ += enemyManager_.RemoveDeadEnemies();
+
+	// 門番を倒したら門を開く
+	if (!gateOpened_ && enemyManager_.IsGateEnemyDefeated()) {
+
+		for (const auto& object : stagePlacementData_.GetObjects()) {
+			if (object.type == StageObjectType::Gate) {
+				mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlank);
+				mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlank);
+			}
+		}
+
+		// ブロックの表示を更新
+		blockManager_.Generate(mapChipField_.get());
+
+		gateOpened_ = true;
+	}
 
 	CController_->Update();
 	blockManager_.Update();
@@ -109,6 +126,9 @@ void GameScene::Initialize(int stageNumber) {
 
 	stageNumber_ = stageNumber;
 
+	// Stage1以外は門を開放済みにする
+	gateOpened_ = (stageNumber_ != 1);
+
 	// カメラの初期化
 	camera_.Initialize();
 
@@ -128,10 +148,39 @@ void GameScene::Initialize(int stageNumber) {
 	mapChipField_ = std::make_unique<MapChipField>();
 
 	stageMapLoader_.LoadMap(stageNumber_, *mapChipField_);
+#ifdef USE_IMGUI
+	mapEditor_.SetMapSizeInputs(static_cast<int>(mapChipField_->GetNumBlockHorizontal()), static_cast<int>(mapChipField_->GetNumBlockVertical()));
+#endif
 
-	// ゴールの旗の配置を読み込む
+	// ステージの配置データを読み込む
 	stageDataLoader_.LoadFlagPosition(stageNumber_, stagePlacementData_);
+	stageDataLoader_.LoadPlayerPosition(stageNumber_, stagePlacementData_);
+	stageDataLoader_.LoadEnemyPositions(stageNumber_, stagePlacementData_);
 
+	// 共通の配置データを読み込む
+	stageDataLoader_.LoadStageObjects(stageNumber_, stagePlacementData_);
+
+	// Gateの配置を読み込む
+	bool hasGate = false;
+
+	for (const auto& object : stagePlacementData_.GetObjects()) {
+		if (object.type == StageObjectType::Gate) {
+			mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
+			mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
+			hasGate = true;
+		}
+	}
+
+	// Gateがなければゴールを解放
+	gateOpened_ = !hasGate;
+
+	OutputDebugStringA(("Player: " + std::to_string(stagePlacementData_.GetPlayerX()) + "," + std::to_string(stagePlacementData_.GetPlayerY()) + "\n").c_str());
+
+	OutputDebugStringA(("Goal: " + std::to_string(stagePlacementData_.GetFlagX()) + "," + std::to_string(stagePlacementData_.GetFlagY()) + "\n").c_str());
+
+	OutputDebugStringA(("Enemy Count: " + std::to_string(stagePlacementData_.GetEnemyPositions().size()) + "\n").c_str());
+
+	// ゴールを初期化
 	goal_.Initialize(mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetFlagX(), stagePlacementData_.GetFlagY()));
 
 	GenerateBlocks();
@@ -143,9 +192,6 @@ void GameScene::Initialize(int stageNumber) {
 
 	// 自キャラの生成
 	player_ = std::make_unique<Player>();
-
-	// プレイヤーの配置を読み込む
-	stageDataLoader_.LoadPlayerPosition(stageNumber_, stagePlacementData_);
 
 	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
 
@@ -160,9 +206,6 @@ void GameScene::Initialize(int stageNumber) {
 	// 敵のモデル
 	enemyManager_.Initialize(Model::CreateFromOBJ("enemy", true), &camera_);
 
-	// ステージごとの敵配置を設定
-	stageDataLoader_.LoadEnemyPositions(stageNumber_, stagePlacementData_);
-
 	// 敵を生成
 	GenerateEnemies();
 
@@ -170,11 +213,10 @@ void GameScene::Initialize(int stageNumber) {
 	CController_ = std::make_unique<CameraController>();
 	CController_->Initialize(&camera_);
 	CController_->SetTarget(player_.get());
-	CController_->Reset();
 
-	// 移動範囲の指定
-	CameraController::Rect cameraArea = {10.556f, 100 - 12.0f, 11.0f, 13.3f};
-	CController_->SetMovableArea(cameraArea);
+	// マップサイズに合わせてカメラの移動範囲を設定
+	CController_->SetMovableAreaByMapSize(mapChipField_->GetNumBlockHorizontal(), mapChipField_->GetNumBlockVertical());
+	CController_->Reset();
 
 	// HPバー関連の処理の初期化
 	hpBar_.Initialize();
@@ -205,14 +247,23 @@ void GameScene::Initialize(int stageNumber) {
 void GameScene::OnUpdate() {
 
 #ifdef USE_IMGUI
-	mapEditorController_.Update(
-	    mapEditor_, stageNumber_, stagePlacementData_, stageDataLoader_, stageMapLoader_, stagePlacementDataSaver_, blockManager_, enemyManager_, goal_, player_.get(), mapChipField_.get(),
-	    CController_.get());
-#endif
+	// エディターで変更があったか確認
+	if (mapEditorController_.Update(
+	        mapEditor_, stageNumber_, stagePlacementData_, stageDataLoader_, stageMapLoader_, stagePlacementDataSaver_, blockManager_, enemyManager_, goal_, gameStartEffect_, gameOverEffect_,
+	        gameClearEffect_, hpBar_, player_.get(), mapChipField_.get(), CController_.get(), collisionManager_)) {
+
+		settingsChanged_ = true;
+	}
 
 	// マップ編集中はゲームの進行を停止する
-#ifdef USE_IMGUI
 	if (mapEditor_.IsEditing()) {
+		return;
+	}
+
+	// 編集終了後に変更があった場合
+	if (settingsChanged_) {
+		settingsChanged_ = false;
+		RestartGame();
 		return;
 	}
 #endif
@@ -290,3 +341,54 @@ GameScene::~GameScene() {
 void GameScene::GenerateBlocks() { blockManager_.Generate(mapChipField_.get()); }
 
 void GameScene::GenerateEnemies() { enemyManager_.Generate(stagePlacementData_, mapChipField_.get()); }
+
+void GameScene::RestartGame() {
+	// プレイヤーを初期位置に戻す
+	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
+
+	player_->ResetForRestart(playerPosition);
+
+	// ゴールを配置し直す
+	Vector3 goalPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetFlagX(), stagePlacementData_.GetFlagY());
+
+	goal_.SetPosition(goalPosition);
+
+	// 門を閉じた状態に戻す
+	bool hasGate = false;
+
+	for (const auto& object : stagePlacementData_.GetObjects()) {
+		if (object.type == StageObjectType::Gate) {
+			mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
+			mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
+			hasGate = true;
+		}
+	}
+
+	gateOpened_ = !hasGate;
+
+	// ブロックと敵を再生成する
+	GenerateBlocks();
+	GenerateEnemies();
+
+	// パーティクルを消す
+	particleManager_.Clear();
+	deathParticleManager_.Clear();
+
+	// カメラを初期位置に戻す
+	CController_->Reset();
+
+	// ゲームの記録をリセット
+	playTimer_ = 0;
+	defeatedEnemyCount_ = 0;
+	result_ = GameResult::None;
+	finished_ = false;
+
+	// 演出をリセット
+	gameStartEffect_.Restart();
+	gameClearEffect_.Reset();
+	gameOverEffect_.Reset(camera_);
+
+	// ゲーム開始状態に戻す
+	nextState_.reset();
+	state_ = std::make_unique<GameSceneStartState>();
+}

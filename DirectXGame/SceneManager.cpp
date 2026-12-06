@@ -86,6 +86,12 @@ void SceneManager::ChangeSceneNow() {
 			// 敵の撃破数を取得
 			data.defeatedEnemyCount = gameScene->GetDefeatedEnemyCount();
 
+			// 残りHPを取得
+			data.remainingHp = gameScene->GetPlayerHp();
+
+			// 敵の総数を取得
+			data.totalEnemyCount = gameScene->GetTotalEnemyCount();
+
 			nextScene = SceneType::kClear;
 
 		} else if (gameScene->GetResult() == GameResult::GameOver) {
@@ -102,11 +108,20 @@ void SceneManager::ChangeSceneNow() {
 
 	case SceneType::kClear:
 
-		// クリア後はタイトルへ戻る
-		currentStage_ = 1;
-		data.stageNumber = currentStage_;
+		// 次のステージへ進む
+		if (currentStage_ < 3) {
+			currentStage_++;
+			data.stageNumber = currentStage_;
 
-		nextScene = SceneType::kTitle;
+			nextScene = SceneType::kGame;
+		} else {
+			// Stage3クリア後はタイトルへ戻る
+			currentStage_ = 1;
+			data.stageNumber = currentStage_;
+
+			nextScene = SceneType::kTitle;
+		}
+
 		break;
 
 	case SceneType::kGameOver:

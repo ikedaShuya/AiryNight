@@ -15,7 +15,7 @@ public:
 	/// <summary>
 	/// 初期化
 	/// </summary>
-	void Initialize(int stageNumber, int playTimer, int defeatedEnemyCount);
+	void Initialize(int stageNumber, int playTimer, int defeatedEnemyCount, int remainingHp, int totalEnemyCount);
 
 	/// <summary>
 	/// 更新
@@ -28,6 +28,9 @@ public:
 	void OnDraw() override;
 
 	bool IsFinished() const override { return finished_; }
+
+	int GetScore() const { return score_; }
+	char GetRank() const { return rank_; }
 
 private:
 
@@ -92,4 +95,12 @@ private:
 
 	// 次の状態
 	std::unique_ptr<ClearSceneState> nextState_;
+
+	int remainingHp_ = 0;
+
+	int remainingHp_ = 0;
+	int totalEnemyCount_ = 0;
+
+	int score_ = 0;
+	char rank_ = 'C';
 };

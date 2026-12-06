@@ -1,5 +1,6 @@
 #pragma once
 #include "KamataEngine.h"
+#include <cstdint>
 
 // 前方宣言
 class Player;
@@ -23,6 +24,16 @@ public:
 
 	void Reset();
 
+	// カメラパラメータ取得
+	const KamataEngine::Vector3& GetTargetOffset() const { return targetOffset_; }
+	float GetInterpolationRate() const { return interpolationRate_; }
+	float GetVelocityBias() const { return velocityBias_; }
+
+	// カメラパラメータ変更
+	void SetTargetOffset(const KamataEngine::Vector3& value) { targetOffset_ = value; }
+	void SetInterpolationRate(float value) { interpolationRate_ = value; }
+	void SetVelocityBias(float value) { velocityBias_ = value; }
+
 	// 矩形
 	struct Rect {
 		float left = 0.0f;   // 左端
@@ -32,6 +43,16 @@ public:
 	};
 
 	void SetMovableArea(Rect area) { movableArea_ = area; }
+	void SetMovableAreaByMapSize(uint32_t mapWidth, uint32_t mapHeight);
+
+	// カメラ移動範囲取得
+	const Rect& GetMovableArea() const { return movableArea_; }
+
+	// プレイヤーの画面内移動許容範囲取得
+	static const Rect& GetTargetMargin() { return targetMargin; }
+
+	// 全パラメータ初期化
+	void ResetParameters();
 
 private:
 	// カメラ（スライド6）
@@ -48,11 +69,8 @@ private:
 	// カメラの目標座標
 	KamataEngine::Vector3 destination_ = {0.0f, 0.0f, 0.0f};
 
-	// 座標補間割合
-	static inline const float kInterpolationRate = 0.1f;
-
-	// 速度掛け率
-	static inline const float kVelocityBias = 5.0f;
+	float interpolationRate_ = 0.1f;
+	float velocityBias_ = 5.0f;
 
 	// 追従対象の各方向へのカメラ移動範囲
 	static inline const Rect targetMargin = {-12.0f, 12.0f, -3.0f, 6.0f};
