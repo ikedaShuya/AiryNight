@@ -97,8 +97,6 @@ private:
 	std::unique_ptr<ClearSceneState> nextState_;
 
 	int remainingHp_ = 0;
-
-	int remainingHp_ = 0;
 	int totalEnemyCount_ = 0;
 
 	int score_ = 0;
