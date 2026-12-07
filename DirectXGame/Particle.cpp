@@ -57,7 +57,7 @@ bool Particle::Update() {
 	// 寿命に合わせて縮小する
 	float lifeRate = static_cast<float>(timer_) / static_cast<float>(lifeTime_);
 
-	float scaleRate = 1.0f;
+	float scaleRate = 1.0f - lifeRate;
 
 	if (lifeRate < 0.5f) {
 		scaleRate = 1.0f - lifeRate * 0.4f;
@@ -81,6 +81,12 @@ bool Particle::Update() {
 	WorldTransformUpdate(worldTransform_);
 
 	return true;
+}
+
+// 回転を設定
+void Particle::SetRotation(const Vector3& rotation) {
+	worldTransform_.rotation_ = rotation;
+	WorldTransformUpdate(worldTransform_);
 }
 
 // 描画

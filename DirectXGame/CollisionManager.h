@@ -8,7 +8,7 @@
 
 class CollisionManager {
 public:
-	void CheckAllCollisions(Player* player, const std::list<std::unique_ptr<Enemy>>& enemies, ParticleManager* particleManager, ParticleManager* deathParticleManager);
+	bool CheckAllCollisions(Player* player, const std::list<std::unique_ptr<Enemy>>& enemies, ParticleManager* particleManager, ParticleManager* deathParticleManager);
 
 private:
 	// キャラクター同士の当たり判定

@@ -2,10 +2,12 @@
 #include "Player.h"
 #include "MapChipField.h"
 #include "PlayerCommand.h"
+#include "ParticleManager.h"
 #include <algorithm>
 #include <numbers>
 #include <cassert>
 #include <utility>
+#include <cmath>
 
 using namespace KamataEngine;
 
@@ -92,7 +94,7 @@ void Player::Update() {
 	MoveLeftCommand moveLeftCommand;
 	MoveRightCommand moveRightCommand;
 	JumpCommand jumpCommand;
-	AttackCommand attackCommand;
+	DashCommand dashCommand;
 
 	// キー入力に応じてコマンドを実行
 	if (Input::GetInstance()->PushKey(DIK_A)) {
@@ -107,8 +109,131 @@ void Player::Update() {
 		jumpCommand.Execute(*this);
 	}
 
-	if (Input::GetInstance()->TriggerKey(DIK_J)) {
-		attackCommand.Execute(*this);
+	// Jキーの長押し・離した瞬間を判定
+	bool isJPressed = Input::GetInstance()->PushKey(DIK_J);
+
+	if (isJPressed && !wasJPressed_) {
+
+		if (isAttacking_) {
+			// 攻撃中ならコンボ入力
+			requestAttack_ = true;
+		} else {
+			// 攻撃していなければ溜め開始
+			isChargingAttack_ = true;
+			chargeTimer_ = 0;
+		}
+	}
+
+	if (isJPressed && isChargingAttack_) {
+
+		if (chargeTimer_ < kChargeMaxFrame) {
+			chargeTimer_++;
+		}
+
+		if (chargeParticleManager_) {
+
+			bool isMaxCharge = chargeTimer_ >= kChargeMaxFrame;
+
+			int interval = 3;
+
+			if (isMaxCharge) {
+				interval = 2;
+			}
+
+			if (chargeTimer_ % interval == 0) {
+
+				float angle = static_cast<float>(chargeTimer_) * 0.9f;
+				float radius = 1.5f;
+
+				float offsetX = std::cos(angle) * radius;
+				float offsetY = std::sin(angle) * radius;
+
+				KamataEngine::Vector3 position = worldTransform_.translation_;
+				position.x += offsetX;
+				position.y += offsetY;
+
+				float chargeRate = static_cast<float>(chargeTimer_) / static_cast<float>(kChargeMaxFrame);
+
+				float speed = 0.06f + chargeRate * 0.06f;
+
+				KamataEngine::Vector3 velocity = {-offsetX / radius * speed, -offsetY / radius * speed, 0.0f};
+
+				KamataEngine::Vector3 acceleration = {};
+
+				float particleScale = 0.08f + chargeRate * 0.10f;
+
+				if (isMaxCharge) {
+					particleScale = 0.24f;
+				}
+
+				KamataEngine::Vector3 scale = {particleScale, particleScale, particleScale};
+
+				KamataEngine::Vector3 rotationVelocity = {0.0f, 0.0f, 0.08f};
+
+				chargeParticleManager_->AddParticle(position, velocity, acceleration, scale, rotationVelocity, 20);
+			}
+		}
+	}
+
+	// Jキーを離した瞬間
+	if (!isJPressed && wasJPressed_ && isChargingAttack_) {
+
+		if (chargeTimer_ >= kChargeMinFrame) {
+
+			requestChargedAttack_ = true;
+
+			// 溜め攻撃の放出エフェクト
+			if (chargeParticleManager_) {
+
+				bool isMaxCharge = chargeTimer_ >= kChargeMaxFrame;
+
+				int particleCount = 12;
+				float particleSpeed = 0.18f;
+				float particleScale = 0.15f;
+
+				if (isMaxCharge) {
+					particleCount = 20;
+					particleSpeed = 0.30f;
+					particleScale = 0.24f;
+				}
+
+				const float pi = 3.14159265f;
+				const float twoPi = pi * 2.0f;
+
+				for (int i = 0; i < particleCount; i++) {
+
+					float angle = twoPi * static_cast<float>(i) / static_cast<float>(particleCount);
+
+					KamataEngine::Vector3 position = worldTransform_.translation_;
+
+					position.x += std::cos(angle) * 0.5f;
+					position.y += std::sin(angle) * 0.5f;
+
+					KamataEngine::Vector3 velocity = {std::cos(angle) * particleSpeed, std::sin(angle) * particleSpeed, 0.0f};
+
+					KamataEngine::Vector3 acceleration = {};
+
+					KamataEngine::Vector3 scale = {particleScale, particleScale, particleScale};
+
+					KamataEngine::Vector3 rotationVelocity = {0.0f, 0.0f, 0.12f};
+
+					chargeParticleManager_->AddParticle(position, velocity, acceleration, scale, rotationVelocity, 25);
+				}
+			}
+
+		} else {
+			requestAttack_ = true;
+		}
+
+		isChargingAttack_ = false;
+		chargeTimer_ = 0;
+	}
+
+	wasJPressed_ = isJPressed;
+
+	// ダッシュ
+	if (Input::GetInstance()->TriggerKey(DIK_LSHIFT)) {
+		dashCommand.Execute(*this);
 	}
 
 	// 状態更新
@@ -161,6 +286,11 @@ void Player::Draw() {
 
 void Player::UpdateMovement() {
 
+	// 壁ジャンプ後の操作制限時間
+	if (wallJumpLockTimer_ > 0) {
+		wallJumpLockTimer_--;
+	}
+
 	// ジャンプ入力をバッファに保存
 	if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
 		jumpBufferTimer_ = kJumpBufferFrame;
@@ -169,6 +299,9 @@ void Player::UpdateMovement() {
 	if (jumpBufferTimer_ > 0) {
 		jumpBufferTimer_--;
 	}
+
+	// ダッシュ処理
+	ProcessDash();
 
 	InputMove();
 
@@ -181,6 +314,20 @@ void Player::UpdateMovement() {
 
 	worldTransform_.translation_ += collisionMapInfo.move;
 
+	// ダッシュ中の姿を一定間隔で残像として記録
+	if (dashTimer_ > 0 && dashAfterimage_ != nullptr) {
+
+		if (dashAfterimageTimer_ <= 0) {
+			dashAfterimage_->Add(worldTransform_);
+			dashAfterimageTimer_ = 3;
+		} else {
+			dashAfterimageTimer_--;
+		}
+
+	} else {
+		dashAfterimageTimer_ = 0;
+	}
+
 	// 天井に当たった?
 	if (collisionMapInfo.ceiling) {
 		velocity_.y = 0;
@@ -190,6 +337,15 @@ void Player::UpdateMovement() {
 	UpdateOnWall(collisionMapInfo);
 
 	ProcessJump();
+
+	// ダッシュ時間を減らす
+	if (dashTimer_ > 0) {
+		dashTimer_--;
+
+		if (dashTimer_ == 0) {
+			dashEndTimer_ = kDashEndFrame;
+		}
+	}
 }
 
 void Player::InputMove() {
@@ -227,45 +383,94 @@ AABB Player::GetAABB() const {
 void Player::OnCollision(const Enemy* enemy) {
 	(void)enemy;
 	// ダメージ
-	TakeDamage(20);
+	TakeDamage(4);
 }
 
 void Player::InputHorizontal() {
 
-	// 左右入力がある？
+	// 壁ジャンプ直後は横入力を一時的に無効化
+	if (wallJumpLockTimer_ > 0) {
+		requestMoveLeft_ = false;
+		requestMoveRight_ = false;
+		return;
+	}
+
+	// ダッシュ中は通常移動を停止
+	if (dashTimer_ > 0) {
+		requestMoveLeft_ = false;
+		requestMoveRight_ = false;
+		return;
+	}
+
+	// ダッシュ終了後の減速中
+	if (dashEndTimer_ > 0) {
+		requestMoveLeft_ = false;
+		requestMoveRight_ = false;
+		return;
+	}
+
 	bool pushD = requestMoveRight_;
 	bool pushA = requestMoveLeft_;
 
 	requestMoveRight_ = false;
 	requestMoveLeft_ = false;
 
-	if (!(pushD || pushA)) {
-		velocity_.x *= (1.0f - kAttenuation);
-		return;
+	float inputDirection = 0.0f;
+
+	if (pushD && !pushA) {
+		inputDirection = 1.0f;
+	} else if (pushA && !pushD) {
+		inputDirection = -1.0f;
 	}
 
 	// 向き変更
-	if (pushD && lrDirection_ != LRDirection::kRight) {
+	if (inputDirection > 0.0f && lrDirection_ != LRDirection::kRight) {
 		lrDirection_ = LRDirection::kRight;
 		turnFirstRotationY_ = worldTransform_.rotation_.y;
 		turnTimer_ = kTimeTurn;
-	} else if (pushA && lrDirection_ != LRDirection::kLeft) {
+	} else if (inputDirection < 0.0f && lrDirection_ != LRDirection::kLeft) {
 		lrDirection_ = LRDirection::kLeft;
 		turnFirstRotationY_ = worldTransform_.rotation_.y;
 		turnTimer_ = kTimeTurn;
 	}
 
-	// 加速
-	float accel = kAcceleration;
+	float acceleration = kAcceleration;
+	float attenuation = kAttenuation;
+	float limitSpeed = kLimitRunSpeed;
 
-	if (pushD) {
-		velocity_.x += accel;
-	} else if (pushA) {
-		velocity_.x -= accel;
+	// 空中移動
+	if (!onGround_) {
+		acceleration = kAirAcceleration;
+		attenuation = kAirAttenuation;
 	}
 
-	// 最大速度制限
-	velocity_.x = std::clamp(velocity_.x, -kLimitRunSpeed, kLimitRunSpeed);
+	// 攻撃中は移動を抑える
+	if (isAttacking_) {
+		acceleration *= 0.65f;
+		attenuation = onGround_ ? 0.38f : 0.15f;
+		limitSpeed = 0.12f;
+	}
+
+	if (inputDirection != 0.0f) {
+
+		// 反対方向への入力なら強めにブレーキ
+		if (velocity_.x * inputDirection < 0.0f) {
+			velocity_.x += inputDirection * acceleration * 2.5f;
+		} else {
+			velocity_.x += inputDirection * acceleration;
+		}
+
+	} else {
+
+		// 入力がない場合は減速
+		velocity_.x *= (1.0f - attenuation);
+
+		if (std::abs(velocity_.x) < 0.001f) {
+			velocity_.x = 0.0f;
+		}
+	}
+
+	velocity_.x = std::clamp(velocity_.x, -limitSpeed, limitSpeed);
 }
 
 void Player::ApplyGravity() {
@@ -295,60 +500,241 @@ void Player::ProcessJump() {
 
 	requestJump_ = false;
 
-	// バッファがなければジャンプしない
 	if (jumpBufferTimer_ <= 0) {
 		return;
 	}
 
+	// 壁ジャンプ
+	if (!onGround_ && (isTouchingRightWall_ || isTouchingLeftWall_)) {
+
+		// 壁と反対方向へ飛ぶ
+		if (isTouchingRightWall_) {
+			velocity_.x = -kWallJumpSpeed;
+			lrDirection_ = LRDirection::kLeft;
+		} else {
+			velocity_.x = kWallJumpSpeed;
+			lrDirection_ = LRDirection::kRight;
+		}
+
+		velocity_.y = kWallJumpPower;
+
+		// 壁ジャンプ後は通常の空中操作を一時制限
+		wallJumpLockTimer_ = kWallJumpLockFrame;
+
+		// 二段ジャンプを1回分消費した状態にする
+		jumpCount_ = 1;
+
+		jumpBufferTimer_ = 0;
+
+		turnFirstRotationY_ = worldTransform_.rotation_.y;
+		turnTimer_ = kTimeTurn;
+
+		return;
+	}
+
+	// 通常ジャンプ・二段ジャンプ
 	if (jumpCount_ >= kMaxJumpCount) {
 		return;
 	}
 
-	// ジャンプ
-	if (jumpCount_ == 0) {
-		velocity_.y = kJumpAcceleration;
-	} else {
-		velocity_.y = kJumpAcceleration * 1.0f;
-	}
+	velocity_.y = kJumpAcceleration;
+
 	onGround_ = false;
 	jumpCount_++;
-	jumpBufferTimer_ = 0; // 消費
+	jumpBufferTimer_ = 0;
+}
+
+void Player::ProcessDash() {
+
+	if (dashCoolTime_ > 0) {
+		dashCoolTime_--;
+	}
+
+	if (requestDash_) {
+		requestDash_ = false;
+
+		if (dashTimer_ <= 0 && dashCoolTime_ <= 0) {
+			dashTimer_ = kDashFrame;
+			dashCoolTime_ = kDashCoolTime;
+			dashEndTimer_ = 0;
+		}
+	}
+
+	if (dashTimer_ > 0) {
+
+		if (lrDirection_ == LRDirection::kRight) {
+			velocity_.x = kDashSpeed;
+		} else {
+			velocity_.x = -kDashSpeed;
+		}
+
+		return;
+	}
+
+	if (dashEndTimer_ > 0) {
+
+		float rate = static_cast<float>(dashEndTimer_) / kDashEndFrame;
+
+		if (lrDirection_ == LRDirection::kRight) {
+			velocity_.x = kDashSpeed * rate;
+		} else {
+			velocity_.x = -kDashSpeed * rate;
+		}
+
+		dashEndTimer_--;
+	}
 }
 
 void Player::ProcessAttack() {
 
-	if (!isAttacking_ && requestAttack_) {
-		requestAttack_ = false;
-		isAttacking_ = true;
-		attackTimer_ = kAttackFrame;
+	// 溜め攻撃開始
+	if (!isAttacking_ && requestChargedAttack_) {
 
-		// 剣振りの初期位置・角度を保存
+		requestChargedAttack_ = false;
+		requestAttack_ = false;
+
+		isAttacking_ = true;
+		isChargedAttack_ = true;
+
+		comboStep_ = 0;
+		comboQueued_ = false;
+		attackTimer_ = kChargedAttackFrame;
+
+		attackStartedInAir_ = !onGround_;
+
+		hitEnemies_.clear();
+
 		swordStartRotation_ = swordWorldTransform_.rotation_;
 		swordStartTranslation_ = swordWorldTransform_.translation_;
 	}
 
-	if (!isAttacking_)
+	// 通常攻撃開始
+	if (!isAttacking_ && requestAttack_) {
+
+		requestAttack_ = false;
+
+		isAttacking_ = true;
+		isChargedAttack_ = false;
+
+		comboStep_ = 1;
+		comboQueued_ = false;
+		attackTimer_ = kAttackFrame;
+
+		attackStartedInAir_ = !onGround_;
+
+		hitEnemies_.clear();
+
+		swordStartRotation_ = swordWorldTransform_.rotation_;
+		swordStartTranslation_ = swordWorldTransform_.translation_;
+	}
+
+	if (!isAttacking_) {
 		return;
+	}
+
+	// 溜め攻撃中はコンボ入力を受け付けない
+	if (isChargedAttack_) {
+		requestAttack_ = false;
+	} else if (requestAttack_) {
+
+		if (attackTimer_ <= kComboInputWindow && comboStep_ < kMaxComboStep) {
+			comboQueued_ = true;
+		}
+
+		requestAttack_ = false;
+	}
 
 	attackTimer_--;
 
-	float t = 1.0f - static_cast<float>(attackTimer_) / kAttackFrame;
+	float attackFrame = static_cast<float>(isChargedAttack_ ? kChargedAttackFrame : kAttackFrame);
+	float t = 1.0f - static_cast<float>(attackTimer_) / attackFrame;
+
 	float dir = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
 
-	if (t < 0.5f) {
-		// 剣を後ろに引く
-		float rate = t / 0.5f;
-		swordWorldTransform_.rotation_.z = EaseOut(0.0f, -1.0f * dir, rate); // 剣をZ軸で回すイメージ
+	float startAngle = 0.0f;
+	float endAngle = 0.0f;
+
+	if (isChargedAttack_) {
+
+		// 溜め攻撃：大きく振り下ろす
+		startAngle = -1.8f * dir;
+		endAngle = 1.8f * dir;
+
+	} else if (attackStartedInAir_) {
+
+		// 空中攻撃：斬り下ろし
+		startAngle = -0.8f * dir;
+		endAngle = 1.3f * dir;
+
 	} else {
-		// 剣を振り下ろす
-		float rate = (t - 0.5f) / 0.5f;
-		swordWorldTransform_.rotation_.z = EaseIn(-1.0f * dir, 1.0f * dir, rate);
+
+		// 地上攻撃：3段コンボ
+		if (comboStep_ == 1) {
+			startAngle = 0.0f;
+			endAngle = -1.2f * dir;
+		} else if (comboStep_ == 2) {
+			startAngle = 1.2f * dir;
+			endAngle = -1.5f * dir;
+		} else if (comboStep_ == 3) {
+			startAngle = -1.5f * dir;
+			endAngle = 1.5f * dir;
+		}
 	}
 
-	if (attackTimer_ <= 0) {
-		isAttacking_ = false;
-		swordWorldTransform_.rotation_.z = 0.0f; // 元に戻す
+	// 剣の振り
+	if (t < 0.5f) {
+		float rate = t / 0.5f;
+		swordWorldTransform_.rotation_.z = EaseOut(startAngle, endAngle, rate);
+	} else {
+		float rate = (t - 0.5f) / 0.5f;
+		swordWorldTransform_.rotation_.z = EaseIn(endAngle, 0.0f, rate);
 	}
+
+	// 攻撃終了
+	if (attackTimer_ <= 0) {
+
+		// 通常攻撃の次のコンボへ
+		if (!isChargedAttack_ && comboQueued_ && comboStep_ < kMaxComboStep) {
+
+			comboStep_++;
+			attackTimer_ = kAttackFrame;
+
+			comboQueued_ = false;
+			hitEnemies_.clear();
+
+			swordWorldTransform_.rotation_.z = 0.0f;
+
+		} else {
+
+			isAttacking_ = false;
+			isChargedAttack_ = false;
+			comboStep_ = 0;
+			comboQueued_ = false;
+			attackStartedInAir_ = false;
+
+			hitEnemies_.clear();
+
+			swordWorldTransform_.rotation_.z = 0.0f;
+		}
+	}
+}
+
+bool Player::HasHitEnemy(const Enemy* enemy) const {
+	for (Enemy* hitEnemy : hitEnemies_) {
+		if (hitEnemy == enemy) {
+			return true;
+		}
+	}
+
+	return false;
+}
+
+void Player::RegisterHitEnemy(Enemy* enemy) {
+	if (enemy == nullptr) {
+		return;
+	}
+
+	hitEnemies_.push_back(enemy);
 }
 
 AABB Player::GetAttackAABB() const {
@@ -541,6 +927,7 @@ void Player::CheckMapCollisionRight(CollisionMapInfo& info) {
 			info.move.x = std::max(0.0f, rect.left - worldTransform_.translation_.x - (kWidth / 2.0f + kBlank));
 			// 壁に当たったことを判定結果に記録する
 			info.hitWall = true;
+			info.hitRightWall = true;
 		}
 	}
 }
@@ -598,6 +985,7 @@ void Player::CheckMapCollisionLeft(CollisionMapInfo& info) {
 			info.move.x = std::max(0.0f, rect.right - worldTransform_.translation_.x - (kWidth / 2.0f + kBlank));
 			// 壁に当たったことを判定結果に記録する
 			info.hitWall = true;
+			info.hitLeftWall = true;
 		}
 	}
 }
@@ -660,8 +1048,6 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 		if (info.landing && velocity_.y <= 0.0f) {
 			// 着地状態に切り替える（落下を止める）
 			onGround_ = true;
-			// 着地時にX速度を減衰
-			velocity_.x *= (1.0f - kAttenuationLanding);
 			// Y速度をゼロにする
 			velocity_.y = 0.0f;
 			jumpCount_ = 0;
@@ -671,36 +1057,70 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 
 void Player::UpdateOnWall(const CollisionMapInfo& info) {
 
-	// 壁接触による減速
-	if (info.hitWall) {
-		velocity_.x *= (1.0f - kAttenuationWall);
+	// 壁接触状態を更新
+	isTouchingRightWall_ = info.hitRightWall;
+	isTouchingLeftWall_ = info.hitLeftWall;
+
+	if (!info.hitWall) {
+		return;
 	}
 
-	if (info.hitWall && velocity_.y < 0.0f) {
-		velocity_.y *= 0.9f;
+	// 壁接触による横方向の減速
+	velocity_.x *= (1.0f - kAttenuationWall);
+
+	// 空中で落下中なら壁滑り
+	if (!onGround_ && velocity_.y < 0.0f) {
+
+		if (velocity_.y < -kWallSlideSpeed) {
+			velocity_.y = -kWallSlideSpeed;
+		}
 	}
 }
 
 AABB Player::GetSwordAABB() const {
+
 	Vector3 pos = swordWorldTransform_.translation_;
 	Vector3 scale = swordWorldTransform_.scale_;
-	float angleZ = swordWorldTransform_.rotation_.z;
+
 	float dir = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
 
-	// 剣の長さ（ローカル単位）をスケールで拡大縮小
-	float swordLength = 1.0f * scale.x;
 	float swordWidth = 0.3f * scale.y;
 	float swordHeight = 0.8f * scale.z;
-	float swordDepth = 0.15f * scale.z; // 深さはz方向のスケールで調整
+	float swordDepth = 0.15f * scale.z;
 
-	// 剣の向きベクトル（2D的にX軸方向に向く）
-	Vector3 forward = Vector3(dir * std::cos(angleZ), 0.0f, 0.0f);
+	Vector3 center{};
 
-	// 剣の中心を少し手前にずらす（剣先すぎると当たらないので）
-	Vector3 center = pos + forward * (swordLength * 0.25f);
+	if (isChargedAttack_) {
+
+		// 溜め攻撃：広い攻撃範囲
+		swordWidth = 2.8f;
+		swordHeight = 2.2f;
+		swordDepth = 0.3f;
+
+		center = pos + Vector3(dir * 0.8f, 0.0f, 0.0f);
+
+	} else if (attackStartedInAir_) {
+
+		// 空中攻撃：下方向に判定を広げる
+		swordWidth = 0.9f;
+		swordHeight = 1.8f;
+
+		center = pos + Vector3(dir * 0.35f, -0.45f, 0.0f);
+
+	} else {
+
+		// 地上攻撃
+		float angleZ = swordWorldTransform_.rotation_.z;
+		Vector3 forward = Vector3(dir * std::cos(angleZ), 0.0f, 0.0f);
+
+		float swordLength = 1.0f * scale.x;
+		center = pos + forward * (swordLength * 0.25f);
+	}
 
 	AABB aabb{};
+
 	aabb.min = {center.x - swordWidth / 2.0f, center.y - swordHeight / 2.0f, center.z - swordDepth / 2.0f};
+
 	aabb.max = {center.x + swordWidth / 2.0f, center.y + swordHeight / 2.0f, center.z + swordDepth / 2.0f};
 
 	return aabb;

@@ -70,7 +70,7 @@ public:
 	void OnCollision(const Player* player);
 
 	// 攻撃を受けたとき
-	bool OnHit(const Player* player);
+	bool OnHit(const Player* player, int damage = 1, bool isChargedAttack = false);
 
 	// デスフラグのgetter
 	bool IsDead() const { return isDead_; }
@@ -156,7 +156,7 @@ private:
 
 	// 無敵時間
 	int invincibleTimer_ = 0;
-	static constexpr int kInvincibleFrame = 20;
+	static constexpr int kInvincibleFrame = 8;
 
 	// ノックバック速度
 	KamataEngine::Vector3 knockbackVelocity_{0, 0, 0};

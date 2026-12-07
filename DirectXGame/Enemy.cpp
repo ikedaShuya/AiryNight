@@ -253,18 +253,30 @@ AABB Enemy::GetAABB() const {
 
 void Enemy::OnCollision(const Player* player) { (void)player; }
 
-bool Enemy::OnHit(const Player* player) {
+bool Enemy::OnHit(const Player* player, int damage, bool isChargedAttack) {
 
 	if (isDead_ || invincibleTimer_ > 0) {
 		return false;
 	}
 
-	hp_--;
+	hp_ -= damage;
 
-	// Player::LRDirection を明示する
+	// 攻撃方向
 	float dir = (player->GetLRDirection() == Player::LRDirection::kRight) ? 1.0f : -1.0f;
 
-	knockbackVelocity_.x = dir * kKnockbackPower;
+	// ノックバックの強さ
+	float knockbackPower = kKnockbackPower;
+
+	if (player->GetAttackComboStep() == 3) {
+		knockbackPower *= 2.0f;
+	}
+
+	// 溜め攻撃はさらに強く吹き飛ばす
+	if (isChargedAttack) {
+		knockbackPower *= 2.5f;
+	}
+
+	knockbackVelocity_.x = dir * knockbackPower;
 
 	invincibleTimer_ = kInvincibleFrame;
 

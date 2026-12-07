@@ -160,6 +160,7 @@
     <ClCompile Include="ClearSceneEffect.cpp" />
     <ClCompile Include="ClearSceneLayout.cpp" />
     <ClCompile Include="CollisionManager.cpp" />
+    <ClCompile Include="DashAfterimage.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="CameraController.cpp" />
     <ClCompile Include="EnemyManager.cpp" />
@@ -183,6 +184,7 @@
     <ClCompile Include="PlayerCommand.cpp" />
     <ClCompile Include="SceneFactory.cpp" />
     <ClCompile Include="SceneManager.cpp" />
+    <ClCompile Include="ShockwaveEffect.cpp" />
     <ClCompile Include="SkyDome.cpp" />
     <ClCompile Include="SpeedBoostMovementDecorator.cpp" />
     <ClCompile Include="StageDataLoader.cpp" />
@@ -295,6 +297,7 @@
     <ClInclude Include="ClearSceneLayout.h" />
     <ClInclude Include="ClearSceneState.h" />
     <ClInclude Include="CollisionManager.h" />
+    <ClInclude Include="DashAfterimage.h" />
     <ClInclude Include="Effect.h" />
     <ClInclude Include="Enemy.h" />
     <ClInclude Include="CameraController.h" />
@@ -326,6 +329,7 @@
     <ClInclude Include="Scene.h" />
     <ClInclude Include="SceneFactory.h" />
     <ClInclude Include="SceneManager.h" />
+    <ClInclude Include="ShockwaveEffect.h" />
     <ClInclude Include="SkyDome.h" />
     <ClInclude Include="SpeedBoostMovementDecorator.h" />
     <ClInclude Include="StageDataLoader.h" />

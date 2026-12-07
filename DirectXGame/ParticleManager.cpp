@@ -33,6 +33,24 @@ void ParticleManager::AddParticle(const Vector3& position, const Vector3& veloci
 	particles_.push_back(std::move(particle));
 }
 
+// 回転を指定して粒子を生成
+void ParticleManager::AddParticleWithRotation(
+    const Vector3& position, const Vector3& velocity, const Vector3& acceleration, const Vector3& scale, const Vector3& rotationVelocity, const Vector3& rotation, int lifeTime) {
+
+	if (particlePool_.empty()) {
+		return;
+	}
+
+	std::unique_ptr<Particle> particle = std::move(particlePool_.back());
+	particlePool_.pop_back();
+
+	particle->Initialize(model_, camera_, position, velocity, acceleration, scale, rotationVelocity, lifeTime, isDeathParticle_);
+
+	particle->SetRotation(rotation);
+
+	particles_.push_back(std::move(particle));
+}
+
 // 更新
 void ParticleManager::Update() {
 

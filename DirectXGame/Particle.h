@@ -15,6 +15,9 @@ public:
 	// 描画
 	void Draw();
 
+	// 回転を設定
+	void SetRotation(const KamataEngine::Vector3& rotation);
+
 private:
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;

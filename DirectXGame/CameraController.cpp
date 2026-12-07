@@ -2,6 +2,7 @@
 #include "Player.h"
 #include "Math.h"
 #include <cassert>
+#include <cstdlib>
 
 using namespace KamataEngine;
 
@@ -39,6 +40,20 @@ void CameraController::Update() {
 	camera_->translation_.y = max(camera_->translation_.y, movableArea_.bottom);
 	camera_->translation_.y = min(camera_->translation_.y, movableArea_.top);
 
+	// カメラシェイク
+	shakeOffset_ = {};
+
+	if (shakeTimer_ > 0) {
+		shakeOffset_.x = (static_cast<float>(rand() % 2001) / 1000.0f - 1.0f) * shakePower_;
+		shakeOffset_.y = (static_cast<float>(rand() % 2001) / 1000.0f - 1.0f) * shakePower_;
+
+		shakeTimer_--;
+		shakePower_ *= 0.9f;
+	}
+
+	camera_->translation_.x += shakeOffset_.x;
+	camera_->translation_.y += shakeOffset_.y;
+
 	// 行列を更新する
 	camera_->UpdateMatrix();
 }
@@ -52,4 +67,14 @@ void CameraController::Reset() {
 	const WorldTransform& targetWorldTransform = target_->GetWorldTransform();
 	// 追従対象とオフセットからカメラの座標を計算
 	camera_->translation_ = targetWorldTransform.translation_ + targetOffset_;
+
+	shakeTimer_ = 0;
+	shakePower_ = 0.0f;
+	shakeOffset_ = {};
+	camera_->UpdateMatrix();
+}
+
+void CameraController::StartShake(float power, int duration) {
+	shakePower_ = power;
+	shakeTimer_ = duration;
 }

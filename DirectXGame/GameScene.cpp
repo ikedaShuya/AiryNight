@@ -75,7 +75,17 @@ void GameScene::UpdatePlayingState() {
 	enemyManager_.Update(player_.get());
 
 	// 全ての当たり判定を行う
-	collisionManager_.CheckAllCollisions(player_.get(), enemyManager_.GetEnemies(), &particleManager_, &deathParticleManager_);
+	if (collisionManager_.CheckAllCollisions(player_.get(), enemyManager_.GetEnemies(), &particleManager_, &deathParticleManager_)) {
+
+		// ヒットストップ
+		hitStopTimer_ = 6;
+
+		// カメラシェイク
+		CController_->StartShake(0.25f, 8);
+
+		// 衝撃波
+		shockwaveEffect_.Start(player_->GetWorldPosition());
+	}
 }
 
 // ゲームオーバー演出中の処理
@@ -107,6 +117,8 @@ void GameScene::ChangeState(std::unique_ptr<GameSceneState> newState) {
 
 void GameScene::Initialize(int stageNumber) {
 
+	hitStopTimer_ = 0;
+
 	stageNumber_ = stageNumber;
 
 	// カメラの初期化
@@ -116,6 +128,12 @@ void GameScene::Initialize(int stageNumber) {
 	modelBlock_ = Model::CreateFromOBJ("cube", true);
 	blockManager_.Initialize(modelBlock_);
 
+	// 強攻撃の衝撃波モデル
+	modelShockwave_ = Model::CreateFromOBJ("shockwave", true);
+
+	// 強攻撃の衝撃波を初期化
+	shockwaveEffect_.Initialize(modelShockwave_, &camera_);
+
 	// パーティクル用モデルの生成
 	modelParticle_ = Model::CreateFromOBJ("plane", true);
 
@@ -124,6 +142,9 @@ void GameScene::Initialize(int stageNumber) {
 
 	// 敵撃破用の立体パーティクルを初期化
 	deathParticleManager_.Initialize(modelBlock_, &camera_, true);
+
+	// 溜め攻撃用パーティクルの初期化
+	chargeParticleManager_.Initialize(modelParticle_, &camera_);
 
 	mapChipField_ = std::make_unique<MapChipField>();
 
@@ -139,6 +160,9 @@ void GameScene::Initialize(int stageNumber) {
 	// 3Dモデルデータの生成
 	modelPlayer_ = Model::CreateFromOBJ("player", true);
 
+	// ダッシュ残像の初期化
+	dashAfterimage_.Initialize(modelPlayer_, &camera_);
+
 	swordModel_ = Model::CreateFromOBJ("sword", true);
 
 	// 自キャラの生成
@@ -153,6 +177,12 @@ void GameScene::Initialize(int stageNumber) {
 	player_->Initialize(modelPlayer_, swordModel_, &camera_, playerPosition);
 
 	player_->SetMapChipField(mapChipField_.get());
+
+	// ダッシュ残像をプレイヤーに設定
+	player_->SetDashAfterimage(&dashAfterimage_);
+
+	// 溜め攻撃用パーティクルをプレイヤーに設定
+	player_->SetChargeParticleManager(&chargeParticleManager_);
 
 	// ゲーム開始演出中は操作できないようにする
 	player_->SetControllable(false);
@@ -186,7 +216,7 @@ void GameScene::Initialize(int stageNumber) {
 	skyDome_ = std::make_unique<SkyDome>();
 	skyDome_->Initialize(modelSkyDome_, &camera_);
 
-	aSprite_ = Sprite::Create(TextureManager::Load("a.png"), {960.0f, 0.0f});
+	controlsSprite_ = Sprite::Create(TextureManager::Load("controls.png"), {960.0f, 0.0f});
 
 	// エフェクトを基底クラスのポインタに登録
 	effects_[0] = &gameOverEffect_;
@@ -217,9 +247,18 @@ void GameScene::OnUpdate() {
 	}
 #endif
 
+	// ヒットストップ中はゲーム全体を停止
+	if (hitStopTimer_ > 0) {
+		hitStopTimer_--;
+		return;
+	}
+
 	// パーティクルの更新
 	particleManager_.Update();
 	deathParticleManager_.Update();
+	chargeParticleManager_.Update();
+	shockwaveEffect_.Update();
+	dashAfterimage_.Update();
 
 	// 現在の状態を更新
 	if (state_) {
@@ -253,6 +292,9 @@ void GameScene::OnDraw() {
 	// パーティクルの描画
 	particleManager_.Draw();
 	deathParticleManager_.Draw();
+	chargeParticleManager_.Draw();
+	dashAfterimage_.Draw();
+	shockwaveEffect_.Draw();
 
 	// 3Dモデル描画後処理
 	Model::PostDraw();
@@ -262,7 +304,7 @@ void GameScene::OnDraw() {
 
 	// HPバー描画
 	hpBar_.Draw();
-	aSprite_->Draw();
+	controlsSprite_->Draw();
 
 	// すべてのエフェクトを描画
 	for (int i = 0; i < 3; i++) {
@@ -284,7 +326,9 @@ GameScene::~GameScene() {
 	delete modelSkyDome_;
 
 	// スプライトの解放
-	delete aSprite_;
+	delete controlsSprite_;
+
+	delete modelShockwave_;
 }
 
 void GameScene::GenerateBlocks() { blockManager_.Generate(mapChipField_.get()); }

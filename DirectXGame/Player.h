@@ -4,12 +4,15 @@
 #include "Character.h"
 #include "PlayerState.h"
 #include "PlayerHpObserver.h"
+#include "DashAfterimage.h"
 #include <vector>
 #include <memory>
 
 class MapChipField;
 
 class Enemy;
+
+class ParticleManager;
 
 /// <summary>
 /// 自キャラ
@@ -39,6 +42,8 @@ public:
 
 	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
 
+	void SetDashAfterimage(DashAfterimage* afterimage) { dashAfterimage_ = afterimage; }
+
 	const KamataEngine::WorldTransform& GetWorldTransform() const { return worldTransform_; }
 
 	const KamataEngine::Vector3& GetVelocity() const { return velocity_; }
@@ -60,6 +65,12 @@ public:
 	AABB GetSwordAABB() const;
 
 	bool IsAttacking() const { return isAttacking_; }
+	bool IsDashing() const { return dashTimer_ > 0; }
+
+	int GetAttackComboStep() const { return comboStep_; }
+
+	bool HasHitEnemy(const Enemy* enemy) const;
+	void RegisterHitEnemy(Enemy* enemy);
 
 	// 攻撃処理を更新
 	void UpdateAttack() { ProcessAttack(); }
@@ -82,6 +93,7 @@ public:
 	void RequestMoveRight() { requestMoveRight_ = true; }
 	void RequestJump() { requestJump_ = true; }
 	void RequestAttack() { requestAttack_ = true; }
+	void RequestDash() { requestDash_ = true; }
 
 	// プレイヤーの位置を変更
 	void SetPosition(const KamataEngine::Vector3& position) {
@@ -92,6 +104,24 @@ public:
 		jumpBufferTimer_ = 0;
 		isAttacking_ = false;
 		attackTimer_ = 0;
+		requestDash_ = false;
+		dashTimer_ = 0;
+		dashCoolTime_ = 0;
+		dashEndTimer_ = 0;
+		isTouchingRightWall_ = false;
+		isTouchingLeftWall_ = false;
+		wallJumpLockTimer_ = 0;
+		isAttacking_ = false;
+		attackTimer_ = 0;
+		comboStep_ = 0;
+		comboQueued_ = false;
+		hitEnemies_.clear();
+		attackStartedInAir_ = false;
+		isChargingAttack_ = false;
+		requestChargedAttack_ = false;
+		isChargedAttack_ = false;
+		wasJPressed_ = false;
+		chargeTimer_ = 0;
 	}
 
 	// HP監視オブザーバーを登録
@@ -104,6 +134,15 @@ public:
 		observer->OnHpChanged(hp_, maxHp_);
 	}
 
+	// 溜め攻撃中か
+	bool IsChargedAttack() const { return isChargedAttack_; }
+
+	// 攻撃ダメージ
+	int GetAttackDamage() const { return isChargedAttack_ ? 2 : 1; }
+
+	// 溜め攻撃用パーティクルを設定
+	void SetChargeParticleManager(ParticleManager* particleManager) { chargeParticleManager_ = particleManager; }
+
 private:
 
 	// ============================
@@ -115,6 +154,8 @@ private:
 		bool ceiling = false;
 		bool landing = false;
 		bool hitWall = false;
+		bool hitRightWall = false;
+		bool hitLeftWall = false;
 		KamataEngine::Vector3 move{};
 	};
 
@@ -136,6 +177,12 @@ private:
 
 	// ジャンプ処理
 	void ProcessJump();
+
+	// 壁ジャンプ処理
+	void ProcessWallJump();
+
+	// ダッシュ処理
+	void ProcessDash();
 
 	// 重力による落下処理
 	void ApplyGravity();
@@ -185,13 +232,17 @@ private:
 	KamataEngine::Vector3 velocity_ = {};
 
 	// 加速・減衰
-	static inline const float kAcceleration = 0.025f;
-	static inline const float kAttenuation = 0.90f;
-	static inline const float kLimitRunSpeed = 0.15f;
+	static inline const float kAcceleration = 0.045f;
+	static inline const float kAttenuation = 0.22f;
+	static inline const float kLimitRunSpeed = 0.22f;
+
+	// 空中移動
+	static inline const float kAirAcceleration = 0.035f;
+	static inline const float kAirAttenuation = 0.04f;
 
 	// 重力・ジャンプ
-	static inline const float kGravityAcceleration = 0.045f;
-	static inline const float kLimitFallSpeed = 0.42f;
+	static inline const float kGravityAcceleration = 0.040f;
+	static inline const float kLimitFallSpeed = 0.48f;
 	static inline const float kJumpAcceleration = 0.52f;
 
 	// 接地判定
@@ -210,7 +261,7 @@ private:
 	// 旋回制御
 	float turnFirstRotationY_ = 0.0f;
 	float turnTimer_ = 0.0f;
-	static inline const float kTimeTurn = 0.3f;
+	static inline const float kTimeTurn = 0.16f;
 
 	// ============================
 	// 当たり判定・フィールド
@@ -227,17 +278,42 @@ private:
 	static inline const float kAttenuationLanding = 0.03f;
 	static inline const float kAttenuationWall = 0.2f;
 
+	// 壁滑り・壁ジャンプ
+	static inline const float kWallSlideSpeed = 0.12f;
+	static inline const float kWallJumpSpeed = 0.30f;
+	static inline const float kWallJumpPower = 0.55f;
+
+	static constexpr int kWallJumpLockFrame = 8;
+
+	bool isTouchingRightWall_ = false;
+	bool isTouchingLeftWall_ = false;
+	int wallJumpLockTimer_ = 0;
+
 	// ============================
 	// ジャンプ関連
 	// ============================
 
 	// ジャンプバッファ
 	int jumpBufferTimer_ = 0;
-	static constexpr int kJumpBufferFrame = 5;
+	static constexpr int kJumpBufferFrame = 8;
 
 	// ジャンプ回数
 	int jumpCount_ = 0;
 	static constexpr int kMaxJumpCount = 2;
+
+	// ============================
+	// ダッシュ関連
+	// ============================
+
+	bool requestDash_ = false;
+
+	int dashTimer_ = 0;
+	int dashCoolTime_ = 0;
+
+	static constexpr int kDashFrame = 14;
+	static constexpr int kDashCoolTime = 35;
+
+	static inline const float kDashSpeed = 0.38f;
 
 	// ============================
 	// 近接攻撃関連
@@ -246,9 +322,33 @@ private:
 	// 攻撃状態
 	bool isAttacking_ = false;
 
+	// 溜め攻撃
+	bool isChargingAttack_ = false;
+	bool requestChargedAttack_ = false;
+	bool isChargedAttack_ = false;
+	bool wasJPressed_ = false;
+
+	int chargeTimer_ = 0;
+
+	static constexpr int kChargeMinFrame = 12;
+	static constexpr int kChargeMaxFrame = 30;
+	static constexpr int kChargedAttackFrame = 18;
+
+	// 攻撃開始時に空中だったか
+	bool attackStartedInAir_ = false;
+
 	// 攻撃タイマー
 	int attackTimer_ = 0;
 	static constexpr int kAttackFrame = 12;
+
+	// コンボ
+	int comboStep_ = 0;
+	bool comboQueued_ = false;
+	static constexpr int kMaxComboStep = 3;
+	static constexpr int kComboInputWindow = 6;
+
+	// この攻撃段階ですでに当たった敵
+	std::vector<Enemy*> hitEnemies_;
 
 	// 攻撃判定
 	static inline const float kAttackWidth = 1.6f;
@@ -295,4 +395,14 @@ private:
 
 	// HP監視オブザーバー
 	std::vector<PlayerHpObserver*> observers_;
+
+	// ダッシュ残像
+	DashAfterimage* dashAfterimage_ = nullptr;
+	int dashAfterimageTimer_ = 0;
+
+	// ダッシュ終了後の減速
+	int dashEndTimer_ = 0;
+	static constexpr int kDashEndFrame = 10;
+
+	ParticleManager* chargeParticleManager_ = nullptr;
 };

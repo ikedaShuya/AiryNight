@@ -17,6 +17,11 @@ public:
 	    const KamataEngine::Vector3& position, const KamataEngine::Vector3& velocity, const KamataEngine::Vector3& acceleration, const KamataEngine::Vector3& scale,
 	    const KamataEngine::Vector3& rotationVelocity, int lifeTime);
 
+	// 回転を指定して粒子を生成
+	void AddParticleWithRotation(
+	    const KamataEngine::Vector3& position, const KamataEngine::Vector3& velocity, const KamataEngine::Vector3& acceleration, const KamataEngine::Vector3& scale,
+	    const KamataEngine::Vector3& rotationVelocity, const KamataEngine::Vector3& rotation, int lifeTime);
+
 	// 更新
 	void Update();
 

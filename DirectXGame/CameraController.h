@@ -33,6 +33,9 @@ public:
 
 	void SetMovableArea(Rect area) { movableArea_ = area; }
 
+	// カメラシェイク
+	void StartShake(float power, int duration);
+
 private:
 	// カメラ（スライド6）
 	KamataEngine::Camera* camera_ = nullptr;
@@ -56,4 +59,9 @@ private:
 
 	// 追従対象の各方向へのカメラ移動範囲
 	static inline const Rect targetMargin = {-12.0f, 12.0f, -3.0f, 6.0f};
+
+	// カメラシェイク
+	int shakeTimer_ = 0;
+	float shakePower_ = 0.0f;
+	KamataEngine::Vector3 shakeOffset_ = {};
 };

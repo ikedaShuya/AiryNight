@@ -28,6 +28,8 @@
 #include "ParticleManager.h"
 
 #include "GameSceneState.h"
+#include "DashAfterimage.h"
+#include "ShockwaveEffect.h"
 #include <memory>
 
 enum class GameResult { None, Clear, GameOver };
@@ -109,6 +111,8 @@ private:
 	// パーティクル管理
 	ParticleManager particleManager_;
 	ParticleManager deathParticleManager_;
+	ParticleManager chargeParticleManager_;
+	DashAfterimage dashAfterimage_;
 
 	// カメラ
 	KamataEngine::Camera camera_;
@@ -162,11 +166,18 @@ private:
 	// 敵の撃破数
 	int defeatedEnemyCount_ = 0;
 
-	KamataEngine::Sprite* aSprite_ = nullptr;
+	KamataEngine::Sprite* controlsSprite_ = nullptr;
 
 	// 現在のゲームシーンの状態
 	std::unique_ptr<GameSceneState> state_;
 
 	// 次に切り替える状態
 	std::unique_ptr<GameSceneState> nextState_;
+
+	// ヒットストップ残りフレーム
+	int hitStopTimer_ = 0;
+
+	// 強攻撃の衝撃波
+	ShockwaveEffect shockwaveEffect_;
+	KamataEngine::Model* modelShockwave_ = nullptr;
 };
