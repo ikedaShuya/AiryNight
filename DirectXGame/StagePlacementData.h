@@ -1,74 +1,155 @@
 #pragma once
 
+#include "StageObjectType.h"
+#include <cstdint>
 #include <vector>
 
 // ステージの配置データ
 class StagePlacementData {
 public:
-	// 敵の配置座標
-	struct EnemyPosition {
+	// 配置物の座標
+	struct ObjectPosition {
+		StageObjectType type;
 		int x;
 		int y;
 	};
 
-	// 敵の配置を取得
-	const std::vector<EnemyPosition>& GetEnemyPositions() const { return enemyPositions_; }
+	// 既存コードとの互換性用
+	struct EnemyPosition {
+		uint32_t x;
+		uint32_t y;
+	};
 
-	// 敵の配置を追加
-	void AddEnemyPosition(int x, int y) { enemyPositions_.push_back({x, y}); }
+	// 配置物一覧を取得
+	const std::vector<ObjectPosition>& GetObjects() const { return objects_; }
 
-	// 指定した座標の敵の配置を削除
-	void RemoveEnemyPosition(int x, int y) {
-		for (auto it = enemyPositions_.begin(); it != enemyPositions_.end(); ++it) {
-			if (it->x == x && it->y == y) {
-				enemyPositions_.erase(it);
+	// 配置物を追加
+	void AddObject(StageObjectType type, int x, int y) { objects_.push_back({type, x, y}); }
+
+	// 指定した配置物を削除
+	void RemoveObject(StageObjectType type, int x, int y) {
+		for (auto it = objects_.begin(); it != objects_.end(); ++it) {
+			if (it->type == type && it->x == x && it->y == y) {
+				objects_.erase(it);
+				return;
+			}
+
+			if (type == StageObjectType::Gate && it->type == StageObjectType::Gate && it->x == x && it->y + 1 == y) {
+				objects_.erase(it);
 				return;
 			}
 		}
 	}
 
-	// 指定した座標に敵が配置されているか確認
-	bool HasEnemyPosition(int x, int y) const {
-		for (const EnemyPosition& position : enemyPositions_) {
-			if (position.x == x && position.y == y) {
+	// 指定した場所に配置物があるか確認
+	bool HasObject(StageObjectType type, int x, int y) const {
+		for (const ObjectPosition& object : objects_) {
+			if (object.type == type && object.x == x && object.y == y) {
 				return true;
 			}
 		}
 		return false;
 	}
 
-	// 敵の配置をクリア
-	void ClearEnemyPositions() { enemyPositions_.clear(); }
+	bool HasAnyObject(int x, int y) const {
+		for (const ObjectPosition& object : objects_) {
+			if (object.x == x && object.y == y) {
+				return true;
+			}
 
-	// プレイヤーの配置を取得
-	int GetPlayerX() const { return playerX_; }
-	int GetPlayerY() const { return playerY_; }
-
-	// プレイヤーの配置を設定
-	void SetPlayerPosition(int x, int y) {
-		playerX_ = x;
-		playerY_ = y;
+			if (object.type == StageObjectType::Gate && object.x == x && object.y + 1 == y) {
+				return true;
+			}
+		}
+		return false;
 	}
 
-	// 旗の配置を取得
-	int GetFlagX() const { return flagX_; }
-	int GetFlagY() const { return flagY_; }
+	void ClearObjects() { objects_.clear(); }
 
-	// 旗の配置を設定
+	// ------------------------------
+	// 既存コードとの互換性用
+	// ------------------------------
+
+	int GetPlayerX() const {
+		for (const auto& object : objects_) {
+			if (object.type == StageObjectType::Player) {
+				return object.x;
+			}
+		}
+		return 1;
+	}
+
+	int GetPlayerY() const {
+		for (const auto& object : objects_) {
+			if (object.type == StageObjectType::Player) {
+				return object.y;
+			}
+		}
+		return 12;
+	}
+
+	void SetPlayerPosition(int x, int y) {
+		RemoveObjectsByType(StageObjectType::Player);
+		AddObject(StageObjectType::Player, x, y);
+	}
+
+	int GetFlagX() const {
+		for (const auto& object : objects_) {
+			if (object.type == StageObjectType::Goal) {
+				return object.x;
+			}
+		}
+		return 97;
+	}
+
+	int GetFlagY() const {
+		for (const auto& object : objects_) {
+			if (object.type == StageObjectType::Goal) {
+				return object.y;
+			}
+		}
+		return 12;
+	}
+
 	void SetFlagPosition(int x, int y) {
-		flagX_ = x;
-		flagY_ = y;
+		RemoveObjectsByType(StageObjectType::Goal);
+		AddObject(StageObjectType::Goal, x, y);
+	}
+
+	const std::vector<EnemyPosition>& GetEnemyPositions() const {
+		enemyPositions_.clear();
+
+		for (const auto& object : objects_) {
+			if (object.type == StageObjectType::Enemy) {
+				enemyPositions_.push_back({static_cast<uint32_t>(object.x), static_cast<uint32_t>(object.y)});
+			}
+		}
+
+		return enemyPositions_;
+	}
+
+	void AddEnemyPosition(uint32_t x, uint32_t y) { AddObject(StageObjectType::Enemy, static_cast<int>(x), static_cast<int>(y)); }
+
+	void RemoveEnemyPosition(uint32_t x, uint32_t y) { RemoveObject(StageObjectType::Enemy, static_cast<int>(x), static_cast<int>(y)); }
+
+	bool HasEnemyPosition(uint32_t x, uint32_t y) const { return HasObject(StageObjectType::Enemy, static_cast<int>(x), static_cast<int>(y)); }
+
+	void ClearEnemyPositions() { RemoveObjectsByType(StageObjectType::Enemy); }
+
+private:
+	void RemoveObjectsByType(StageObjectType type) {
+		for (auto it = objects_.begin(); it != objects_.end();) {
+			if (it->type == type) {
+				it = objects_.erase(it);
+			} else {
+				++it;
+			}
+		}
 	}
 
 private:
-	// 敵の配置
-	std::vector<EnemyPosition> enemyPositions_;
+	std::vector<ObjectPosition> objects_;
 
-	// プレイヤーの配置
-	int playerX_ = 1;
-	int playerY_ = 12;
-
-	// 旗の配置
-	int flagX_ = 97;
-	int flagY_ = 12;
+	// 古いコードとの互換性用キャッシュ
+	mutable std::vector<EnemyPosition> enemyPositions_;
 };

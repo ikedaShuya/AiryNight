@@ -22,6 +22,19 @@ public:
 	// 配置するマップチップを設定
 	void SetEditMapType(int type) { editMapType_ = type; }
 
+	// 配置するオブジェクトの種類を取得
+	int GetSelectedObjectType() const { return selectedObjectType_; }
+
+	// 配置するオブジェクトの種類を設定
+	void SetSelectedObjectType(int type) { selectedObjectType_ = type; }
+
+	int GetMapWidthInput() const { return mapWidthInput_; }
+	int GetMapHeightInput() const { return mapHeightInput_; }
+	void SetMapSizeInputs(int width, int height) {
+		mapWidthInput_ = width;
+		mapHeightInput_ = height;
+	}
+
 	// マップの拡大・縮小を取得
 	float GetMapCellSize() const { return mapCellSize_; }
 
@@ -73,6 +86,9 @@ public:
 	// 保存完了メッセージを表示するか
 	bool IsSaveMessageVisible() const { return saveMessageTimer_ > 0; }
 
+	// 範囲選択を解除
+	void CancelMapRangeSelection() { isSelectingMapRange_ = false; }
+
 private:
 	// マップ編集中かどうか
 	bool isMapEditing_ = true;
@@ -80,8 +96,15 @@ private:
 	// エディタの編集モード
 	int editorMode_ = 0;
 
+	// 配置するオブジェクトの種類
+	int selectedObjectType_ = 1;
+
 	// 配置するマップチップ
 	int editMapType_ = 1;
+
+	// マップサイズ入力欄
+	int mapWidthInput_ = 100;
+	int mapHeightInput_ = 20;
 
 	// マップの拡大・縮小
 	float mapCellSize_ = 8.0f;

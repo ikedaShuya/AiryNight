@@ -60,6 +60,12 @@ public:
 	// 敵の撃破数を取得
 	int GetDefeatedEnemyCount() const { return defeatedEnemyCount_; }
 
+	// ステージの敵総数を取得
+	int GetTotalEnemyCount() const { return static_cast<int>(stagePlacementData_.GetEnemyPositions().size()); }
+
+	// 残りHPを取得
+	int GetPlayerHp() const { return player_->GetHp(); }
+
 	// 各ゲームシーン状態から呼び出す処理
 	void UpdateStartState();
 	void UpdatePlayingState();
@@ -145,6 +151,9 @@ private:
 
 	GameResult result_ = GameResult::None;
 
+	// 門の開閉状態
+	bool gateOpened_ = false;
+
 	// ゲームオーバー演出
 	GameOverEffect gameOverEffect_;
 
@@ -180,4 +189,10 @@ private:
 	// 強攻撃の衝撃波
 	ShockwaveEffect shockwaveEffect_;
 	KamataEngine::Model* modelShockwave_ = nullptr;
+
+	// エディターでゲーム内容が変更されたか
+	bool settingsChanged_ = false;
+
+	// ゲームを最初からやり直す
+	void RestartGame();
 };

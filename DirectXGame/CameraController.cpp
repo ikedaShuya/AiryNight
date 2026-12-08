@@ -1,6 +1,6 @@
 #include "CameraController.h"
-#include "Player.h"
 #include "Math.h"
+#include "Player.h"
 #include <cassert>
 #include <cstdlib>
 
@@ -10,6 +10,19 @@ void CameraController::Initialize(Camera* camera) {
 
 	// カメラの初期化
 	camera_ = camera;
+}
+
+void CameraController::SetMovableAreaByMapSize(uint32_t mapWidth, uint32_t mapHeight) {
+	// 画面端でマップ外が見えにくいよう、カメラ中心の移動範囲を設定する。
+	float right = static_cast<float>(mapWidth) - 12.0f;
+	float top = static_cast<float>(mapHeight) - 6.7f;
+	if (right < 10.556f) {
+		right = 10.556f;
+	}
+	if (top < 13.3f) {
+		top = 13.3f;
+	}
+	movableArea_ = {10.556f, right, 0.0f, top};
 }
 
 void CameraController::Update() {
@@ -23,10 +36,10 @@ void CameraController::Update() {
 	const Vector3& targetVelocity = target_->GetVelocity();
 
 	// 追従対象とオフセットと追従対象の速度からカメラの目標座標を計算
-	destination_ = targetWorldTransform.translation_ + targetOffset_ + targetVelocity * kVelocityBias;
+	destination_ = targetWorldTransform.translation_ + targetOffset_ + targetVelocity * velocityBias_;
 
 	// 座標補間によりゆったり追従
-	camera_->translation_ = Lerp(camera_->translation_, destination_, kInterpolationRate);
+	camera_->translation_ = Lerp(camera_->translation_, destination_, interpolationRate_);
 
 	// 追従対象が画面外に出ないように修正
 	camera_->translation_.x = max(camera_->translation_.x, destination_.x + targetMargin.left);
@@ -77,4 +90,14 @@ void CameraController::Reset() {
 void CameraController::StartShake(float power, int duration) {
 	shakePower_ = power;
 	shakeTimer_ = duration;
+}
+
+void CameraController::ResetParameters() {
+
+	targetOffset_ = {0.0f, 0.0f, -15.0f};
+
+	interpolationRate_ = 0.1f;
+	velocityBias_ = 5.0f;
+
+	movableArea_ = {0.0f, 100.0f, 0.0f, 20.0f};
 }

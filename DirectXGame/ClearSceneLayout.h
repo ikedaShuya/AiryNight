@@ -17,6 +17,10 @@ public:
 	// CLEARモデルのサイズ
 	float GetClearTitleScale() const { return clearTitleScale_; }
 
+	// リザルト背景パネル
+	const float (&GetPanelPosition() const)[2] { return panelPosition_; }
+	const float (&GetPanelSize() const)[2] { return panelSize_; }
+
 	// ステージ表示
 	const float (&GetResultStagePosition() const)[2] { return resultStagePosition_; }
 	const float (&GetResultStageSize() const)[2] { return resultStageSize_; }
@@ -45,6 +49,10 @@ public:
 private:
 	// CLEARモデル
 	float clearTitleScale_ = 5.0f;
+
+	// リザルト背景パネル
+	float panelPosition_[2] = {390.0f, 300.0f};
+	float panelSize_[2] = {500.0f, 320.0f};
 
 	// ステージ表示
 	float resultStagePosition_[2] = {400.0f, 100.0f};

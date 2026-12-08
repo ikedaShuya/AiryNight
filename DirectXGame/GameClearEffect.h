@@ -23,6 +23,20 @@ public:
 	// 終了
 	~GameClearEffect() override;
 
+	// クリア演出をリセットする
+	void Reset();
+
+	// 演出時間・フラッシュ設定
+	int GetGameClearFrame() const { return gameClearFrame_; }
+	int GetFlashFrame() const { return flashFrame_; }
+	float GetFlashAlpha() const { return flashAlpha_; }
+
+	void SetGameClearFrame(int value) { gameClearFrame_ = value; }
+	void SetFlashFrame(int value) { flashFrame_ = value; }
+	void SetFlashAlpha(float value) { flashAlpha_ = value; }
+
+	void ResetParameters();
+
 private:
 	// 演出中かどうか
 	bool isPlaying_ = false;
@@ -31,7 +45,13 @@ private:
 	int timer_ = 0;
 
 	// 演出時間
-	static constexpr int kGameClearFrame = 120;
+	int gameClearFrame_ = 120;
+
+	// フラッシュ時間
+	int flashFrame_ = 10;
+
+	// フラッシュの強さ
+	float flashAlpha_ = 1.0f;
 
 	// フラッシュ用スプライト
 	KamataEngine::Sprite* flashSprite_ = nullptr;

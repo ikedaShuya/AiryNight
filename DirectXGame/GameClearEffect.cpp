@@ -15,6 +15,15 @@ void GameClearEffect::Start() {
 	timer_ = 0;
 }
 
+void GameClearEffect::Reset() {
+	isPlaying_ = false;
+	timer_ = 0;
+
+	if (flashSprite_ != nullptr) {
+		flashSprite_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
+	}
+}
+
 // 更新
 bool GameClearEffect::Update() {
 	if (!isPlaying_) {
@@ -23,7 +32,7 @@ bool GameClearEffect::Update() {
 
 	timer_++;
 
-	if (timer_ >= kGameClearFrame) {
+	if (timer_ >= gameClearFrame_) {
 		isPlaying_ = false;
 		return true;
 	}
@@ -39,8 +48,8 @@ void GameClearEffect::Draw() {
 
 	float alpha = 0.0f;
 
-	if (timer_ < 10) {
-		alpha = 1.0f - static_cast<float>(timer_) / 10.0f;
+	if (timer_ < flashFrame_) {
+		alpha = flashAlpha_ * (1.0f - static_cast<float>(timer_) / static_cast<float>(flashFrame_));
 	}
 
 	flashSprite_->SetColor({1.0f, 1.0f, 1.0f, alpha});
@@ -49,3 +58,10 @@ void GameClearEffect::Draw() {
 
 // 終了
 GameClearEffect::~GameClearEffect() { delete flashSprite_; }
+
+// パラメータ初期化
+void GameClearEffect::ResetParameters() {
+	gameClearFrame_ = 120;
+	flashFrame_ = 10;
+	flashAlpha_ = 1.0f;
+}

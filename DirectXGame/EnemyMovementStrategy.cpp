@@ -6,7 +6,15 @@
 float PatrolMovementStrategy::GetMoveVelocityX(const Enemy& enemy, const Player* player) {
 	(void)player;
 
-	return enemy.GetVelocityX();
+	if (enemy.GetVelocityX() < 0.0f) {
+		return -enemy.GetWalkSpeed();
+	}
+
+	if (enemy.GetVelocityX() > 0.0f) {
+		return enemy.GetWalkSpeed();
+	}
+
+	return 0.0f;
 }
 
 void PatrolMovementStrategy::OnWallHit(Enemy& enemy) { enemy.ReverseVelocityX(); }

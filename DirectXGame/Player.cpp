@@ -8,6 +8,11 @@
 #include <cassert>
 #include <utility>
 #include <cmath>
+#include <string>
+
+#ifdef USE_IMGUI
+#include <imgui.h>
+#endif
 
 using namespace KamataEngine;
 
@@ -257,8 +262,7 @@ void Player::Update() {
 		damageCoolTime_--;
 	}
 
-	float swordOffsetX = 1.3f;
-	swordWorldTransform_.translation_ = worldTransform_.translation_ + Vector3((lrDirection_ == LRDirection::kRight ? 1 : -1) * swordOffsetX, 0.0f, 0.0f);
+	swordWorldTransform_.translation_ = worldTransform_.translation_ + Vector3((lrDirection_ == LRDirection::kRight ? 1 : -1) * swordOffsetX_, 0.0f, 0.0f);
 
 	// 旋回制御
 	if (turnTimer_ > 0.0f) {
@@ -269,7 +273,7 @@ void Player::Update() {
 
 		float destinationRotationY = destinationRotationYTable[static_cast<uint32_t>(lrDirection_)];
 
-		worldTransform_.rotation_.y = EaseInOut(destinationRotationY, turnFirstRotationY_, turnTimer_ / kTimeTurn);
+		worldTransform_.rotation_.y = EaseInOut(destinationRotationY, turnFirstRotationY_, turnTimer_ / timeTurn_);
 	}
 
 	WorldTransformUpdate(worldTransform_);
@@ -293,7 +297,7 @@ void Player::UpdateMovement() {
 
 	// ジャンプ入力をバッファに保存
 	if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
-		jumpBufferTimer_ = kJumpBufferFrame;
+		jumpBufferTimer_ = jumpBufferFrame_;
 	}
 
 	if (jumpBufferTimer_ > 0) {
@@ -374,16 +378,17 @@ AABB Player::GetAABB() const {
 
 	AABB aabb{};
 
-	aabb.min = {worldPos.x - kWidth / 2.0f, worldPos.y - kHeight / 2.0f, worldPos.z - kWidth / 2.0f};
-	aabb.max = {worldPos.x + kWidth / 2.0f, worldPos.y + kHeight / 2.0f, worldPos.z + kWidth / 2.0f};
+	aabb.min = {worldPos.x - width_ / 2.0f, worldPos.y - height_ / 2.0f, worldPos.z - width_ / 2.0f};
+	aabb.max = {worldPos.x + width_ / 2.0f, worldPos.y + height_ / 2.0f, worldPos.z + width_ / 2.0f};
 
 	return aabb;
 }
 
 void Player::OnCollision(const Enemy* enemy) {
 	(void)enemy;
-	// ダメージ
-	TakeDamage(4);
+
+	// 敵との接触ダメージ
+	TakeDamage(contactDamage_);
 }
 
 void Player::InputHorizontal() {
@@ -427,16 +432,16 @@ void Player::InputHorizontal() {
 	if (inputDirection > 0.0f && lrDirection_ != LRDirection::kRight) {
 		lrDirection_ = LRDirection::kRight;
 		turnFirstRotationY_ = worldTransform_.rotation_.y;
-		turnTimer_ = kTimeTurn;
+		turnTimer_ = timeTurn_;
 	} else if (inputDirection < 0.0f && lrDirection_ != LRDirection::kLeft) {
 		lrDirection_ = LRDirection::kLeft;
 		turnFirstRotationY_ = worldTransform_.rotation_.y;
-		turnTimer_ = kTimeTurn;
+		turnTimer_ = timeTurn_;
 	}
 
-	float acceleration = kAcceleration;
-	float attenuation = kAttenuation;
-	float limitSpeed = kLimitRunSpeed;
+	float acceleration = acceleration_;
+	float attenuation = attenuation_;
+	float limitSpeed = limitRunSpeed_;
 
 	// 空中移動
 	if (!onGround_) {
@@ -481,15 +486,15 @@ void Player::ApplyGravity() {
 	}
 
 	// 落下速度
-	velocity_ += Vector3(0, -kGravityAcceleration, 0);
+	velocity_ += Vector3(0, -gravityAcceleration_, 0);
 
 	// 2段ジャンプ中は落下を少し抑える
 	if (velocity_.y < 0.0f && jumpCount_ == 2) {
-		velocity_.y *= 0.98f;
+		velocity_.y *= secondJumpFallRate_;
 	}
 
 	// 落下速度制限
-	velocity_.y = std::max(velocity_.y, -kLimitFallSpeed);
+	velocity_.y = std::max(velocity_.y, -limitFallSpeed_);
 }
 
 void Player::ProcessJump() {
@@ -516,28 +521,37 @@ void Player::ProcessJump() {
 			lrDirection_ = LRDirection::kRight;
 		}
 
+	// 壁ジャンプ
+	if (!onGround_ && (isTouchingRightWall_ || isTouchingLeftWall_)) {
+
+		// 壁と反対方向へ飛ぶ
+		if (isTouchingRightWall_) {
+			velocity_.x = -kWallJumpSpeed;
+			lrDirection_ = LRDirection::kLeft;
+		} else {
+			velocity_.x = kWallJumpSpeed;
+			lrDirection_ = LRDirection::kRight;
+		}
+
 		velocity_.y = kWallJumpPower;
-
-		// 壁ジャンプ後は通常の空中操作を一時制限
 		wallJumpLockTimer_ = kWallJumpLockFrame;
-
-		// 二段ジャンプを1回分消費した状態にする
 		jumpCount_ = 1;
-
 		jumpBufferTimer_ = 0;
 
 		turnFirstRotationY_ = worldTransform_.rotation_.y;
-		turnTimer_ = kTimeTurn;
-
+		turnTimer_ = timeTurn_;
 		return;
 	}
 
-	// 通常ジャンプ・二段ジャンプ
-	if (jumpCount_ >= kMaxJumpCount) {
+	if (jumpCount_ >= maxJumpCount_) {
 		return;
 	}
 
-	velocity_.y = kJumpAcceleration;
+	if (jumpCount_ == 0) {
+		velocity_.y = jumpAcceleration_;
+	} else {
+		velocity_.y = jumpAcceleration_ * secondJumpPowerRate_;
+	}
 
 	onGround_ = false;
 	jumpCount_++;
@@ -618,7 +632,11 @@ void Player::ProcessAttack() {
 
 		comboStep_ = 1;
 		comboQueued_ = false;
-		attackTimer_ = kAttackFrame;
+		attackTimer_ = attackFrame_;
+
+		attackStartedInAir_ = !onGround_;
+
+		hitEnemies_.clear();
 
 		attackStartedInAir_ = !onGround_;
 
@@ -646,9 +664,8 @@ void Player::ProcessAttack() {
 
 	attackTimer_--;
 
-	float attackFrame = static_cast<float>(isChargedAttack_ ? kChargedAttackFrame : kAttackFrame);
+	float attackFrame = static_cast<float>(isChargedAttack_ ? kChargedAttackFrame : attackFrame_);
 	float t = 1.0f - static_cast<float>(attackTimer_) / attackFrame;
-
 	float dir = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
 
 	float startAngle = 0.0f;
@@ -697,7 +714,7 @@ void Player::ProcessAttack() {
 		if (!isChargedAttack_ && comboQueued_ && comboStep_ < kMaxComboStep) {
 
 			comboStep_++;
-			attackTimer_ = kAttackFrame;
+			attackTimer_ = attackFrame_;
 
 			comboQueued_ = false;
 			hitEnemies_.clear();
@@ -745,14 +762,14 @@ AABB Player::GetAttackAABB() const {
 	float dir = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
 
 	Vector3 center{};
-	center.x = pos.x + dir * kAttackOffset;
+	center.x = pos.x + dir * attackOffset_;
 	center.y = pos.y;
 	center.z = pos.z;
 
 	AABB aabb{};
-	aabb.min = {center.x - kAttackWidth / 2.0f, center.y - kAttackHeight / 2.0f, center.z - kAttackWidth / 2.0f};
+	aabb.min = {center.x - attackWidth_ / 2.0f, center.y - attackHeight_ / 2.0f, center.z - attackWidth_ / 2.0f};
 
-	aabb.max = {center.x + kAttackWidth / 2.0f, center.y + kAttackHeight / 2.0f, center.z + kAttackWidth / 2.0f};
+	aabb.max = {center.x + attackWidth_ / 2.0f, center.y + attackHeight_ / 2.0f, center.z + attackWidth_ / 2.0f};
 
 	return aabb;
 }
@@ -802,16 +819,16 @@ void Player::CheckMapCollisionUp(CollisionMapInfo& info) {
 	// ブロックにヒット？
 	if (hit) {
 		// めり込みを排除する方向に移動量を設定する
-		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(0, +kHeight / 2.0f, 0));
+		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(0, +height_ / 2.0f, 0));
 
 		// 現在座標が壁の外か判定
 		MapChipField::IndexSet indexSetNow;
-		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(0, +kHeight / 2.0f, 0));
+		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(0, +height_ / 2.0f, 0));
 
 		if (indexSetNow.yIndex != indexSet.yIndex) {
 			// めり込み先ブロックの範囲矩形
 			MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-			info.move.y = std::max(0.0f, rect.bottom - worldTransform_.translation_.y - (kHeight / 2.0f + kBlank));
+			info.move.y = std::max(0.0f, rect.bottom - worldTransform_.translation_.y - (height_ / 2.0f + collisionBlank_));
 			// 天井に当たったことを記録する
 			info.ceiling = true;
 		}
@@ -858,16 +875,16 @@ void Player::CheckMapCollisionDown(CollisionMapInfo& info) {
 	// ブロックにヒット？
 	if (hit) {
 		// めり込みを排除する方向に移動量を設定する
-		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(0, -kHeight / 2.0f, 0));
+		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(0, -height_ / 2.0f, 0));
 
 		// 現在座標が壁の外か判定
 		MapChipField::IndexSet indexSetNow;
-		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(0, -kHeight / 2.0f, 0));
+		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(0, -height_ / 2.0f, 0));
 
 		if (indexSetNow.yIndex != indexSet.yIndex) {
 			//  めり込み先ブロックの範囲矩形
 			MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-			info.move.y = std::min(0.0f, rect.top - worldTransform_.translation_.y + (kHeight / 2.0f + kBlank));
+			info.move.y = std::min(0.0f, rect.top - worldTransform_.translation_.y + (height_ / 2.0f + collisionBlank_));
 			// 天井に当たったことを記録する
 			info.landing = true;
 		}
@@ -915,16 +932,16 @@ void Player::CheckMapCollisionRight(CollisionMapInfo& info) {
 	// ブロックにヒット？
 	if (hit) {
 		// めり込みを排除する方向に移動量を設定する
-		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(+kWidth / 2.0f, 0, 0));
+		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(+width_ / 2.0f, 0, 0));
 
 		// 現在座標が壁の外か判定
 		MapChipField::IndexSet indexSetNow;
-		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(+kWidth / 2.0f, 0, 0));
+		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(+width_ / 2.0f, 0, 0));
 
 		if (indexSetNow.xIndex != indexSet.xIndex) {
 			// めり込み先ブロックの範囲矩形
 			MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-			info.move.x = std::max(0.0f, rect.left - worldTransform_.translation_.x - (kWidth / 2.0f + kBlank));
+			info.move.x = std::max(0.0f, rect.left - worldTransform_.translation_.x - (width_ / 2.0f + collisionBlank_));
 			// 壁に当たったことを判定結果に記録する
 			info.hitWall = true;
 			info.hitRightWall = true;
@@ -974,16 +991,16 @@ void Player::CheckMapCollisionLeft(CollisionMapInfo& info) {
 	// ブロックにヒット？
 	if (hit) {
 		// めり込みを排除する方向に移動量を設定する
-		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(-kWidth / 2.0f, 0, 0));
+		indexSet = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + info.move + Vector3(-width_ / 2.0f, 0, 0));
 
 		// 現在座標が壁の外か判定
 		MapChipField::IndexSet indexSetNow;
-		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(-kWidth / 2.0f, 0, 0));
+		indexSetNow = mapChipField_->GetMapChipIndexSetByPosition(worldTransform_.translation_ + Vector3(-width_ / 2.0f, 0, 0));
 
 		if (indexSetNow.xIndex != indexSet.xIndex) {
 			// めり込み先ブロックの範囲矩形
 			MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-			info.move.x = std::max(0.0f, rect.right - worldTransform_.translation_.x - (kWidth / 2.0f + kBlank));
+			info.move.x = std::max(0.0f, rect.right - worldTransform_.translation_.x - (width_ / 2.0f + collisionBlank_));
 			// 壁に当たったことを判定結果に記録する
 			info.hitWall = true;
 			info.hitLeftWall = true;
@@ -994,10 +1011,10 @@ void Player::CheckMapCollisionLeft(CollisionMapInfo& info) {
 Vector3 Player::CornerPosition(const Vector3& center, Corner corner) {
 
 	Vector3 offsetTable[kNumCorner] = {
-	    {+kWidth / 2.0f, -kHeight / 2.0f, 0}, // kRightBottom
-	    {-kWidth / 2.0f, -kHeight / 2.0f, 0}, // kLeftBottom
-	    {+kWidth / 2.0f, +kHeight / 2.0f, 0}, // kRightTop
-	    {-kWidth / 2.0f, +kHeight / 2.0f, 0}  // kLeftTop
+	    {+width_ / 2.0f, -height_ / 2.0f, 0}, // kRightBottom
+	    {-width_ / 2.0f, -height_ / 2.0f, 0}, // kLeftBottom
+	    {+width_ / 2.0f, +height_ / 2.0f, 0}, // kRightTop
+	    {-width_ / 2.0f, +height_ / 2.0f, 0}  // kLeftTop
 	};
 
 	return center + offsetTable[static_cast<uint32_t>(corner)];
@@ -1023,14 +1040,14 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 			bool hit = false;
 			// 左下点の判定
 			MapChipField::IndexSet indexSet;
-			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftBottom] + Vector3(0, kGroundSearchHeight, 0));
+			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftBottom] + Vector3(0, groundSearchHeight_, 0));
 			mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
 			if (mapChipType == MapChipType::kBlock) {
 				hit = true;
 			}
 
 			// 右下点の判定
-			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightBottom] + Vector3(0, kGroundSearchHeight, 0));
+			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightBottom] + Vector3(0, groundSearchHeight_, 0));
 			mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
 			if (mapChipType == MapChipType::kBlock) {
 				hit = true;
@@ -1048,7 +1065,9 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 		// 着地フラグ
 		if (info.landing && velocity_.y <= 0.0f) {
 			// 着地状態に切り替える（落下を止める）
-			onGround_ = true;
+			// 着地時にX速度を減衰
+			velocity_.x *= (1.0f - attenuationLanding_);
+			velocity_.x *= (1.0f - kAttenuationLanding);
 			// Y速度をゼロにする
 			velocity_.y = 0.0f;
 			jumpCount_ = 0;
@@ -1057,25 +1076,25 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 }
 
 void Player::UpdateOnWall(const CollisionMapInfo& info) {
-
 	// 壁接触状態を更新
 	isTouchingRightWall_ = info.hitRightWall;
 	isTouchingLeftWall_ = info.hitLeftWall;
 
 	if (!info.hitWall) {
 		return;
+		velocity_.x *= (1.0f - kAttenuationWall);
 	}
-
 	// 壁接触による横方向の減速
-	velocity_.x *= (1.0f - kAttenuationWall);
+	velocity_.x *= (1.0f - attenuationWall_);
 
 	// 空中で落下中なら壁滑り
 	if (!onGround_ && velocity_.y < 0.0f) {
-
+		velocity_.y *= wallFallRate_;
 		if (velocity_.y < -kWallSlideSpeed) {
 			velocity_.y = -kWallSlideSpeed;
 		}
 	}
+}
 }
 
 AABB Player::GetSwordAABB() const {
@@ -1084,39 +1103,18 @@ AABB Player::GetSwordAABB() const {
 	Vector3 scale = swordWorldTransform_.scale_;
 
 	float dir = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
-
-	float swordWidth = 0.3f * scale.y;
-	float swordHeight = 0.8f * scale.z;
-	float swordDepth = 0.15f * scale.z;
-
+	float swordWidth = swordHitboxWidth_ * scale.y;
+	float swordHeight = swordHitboxHeight_ * scale.z;
+	float swordDepth = swordHitboxDepth_ * scale.z;
 	Vector3 center{};
+	AABB aabb{};
+	float swordDepth = 0.15f * scale.z; // 深さはz方向のスケールで調整
 
-	if (isChargedAttack_) {
-
-		// 溜め攻撃：広い攻撃範囲
-		swordWidth = 2.8f;
-		swordHeight = 2.2f;
-		swordDepth = 0.3f;
-
-		center = pos + Vector3(dir * 0.8f, 0.0f, 0.0f);
-
-	} else if (attackStartedInAir_) {
-
-		// 空中攻撃：下方向に判定を広げる
-		swordWidth = 0.9f;
-		swordHeight = 1.8f;
-
-		center = pos + Vector3(dir * 0.35f, -0.45f, 0.0f);
-
-	} else {
-
-		// 地上攻撃
 		float angleZ = swordWorldTransform_.rotation_.z;
 		Vector3 forward = Vector3(dir * std::cos(angleZ), 0.0f, 0.0f);
 
-		float swordLength = 1.0f * scale.x;
-		center = pos + forward * (swordLength * 0.25f);
-	}
+	// 剣の中心を少し手前にずらす（剣先すぎると当たらないので）
+	Vector3 center = pos + forward * (swordLength * 0.25f);
 
 	AABB aabb{};
 
@@ -1134,7 +1132,7 @@ void Player::TakeDamage(int damage) {
 
 	hp_ -= damage;
 	hp_ = std::max(hp_, 0);
-	damageCoolTime_ = kDamageCoolTime;
+	damageCoolTime_ = damageCoolTimeFrame_;
 
 	// HP変更をオブザーバーに通知
 	for (PlayerHpObserver* observer : observers_) {
@@ -1150,3 +1148,260 @@ Vector3 Player::GetHeadWorldPosition() const {
 	AABB aabb = GetAABB();
 	return {(aabb.min.x + aabb.max.x) * 0.5f, aabb.max.y, (aabb.min.z + aabb.max.z) * 0.5f};
 }
+
+void Player::ResetForRestart(const Vector3& position) {
+
+	// 位置と移動速度
+	SetPosition(position);
+	dashAfterimageTimer_ = 0;
+
+	// 操作要求
+	requestMoveLeft_ = false;
+	requestMoveRight_ = false;
+	requestJump_ = false;
+	requestAttack_ = false;
+	requestDash_ = false;
+	requestChargedAttack_ = false;
+
+	// 向き・旋回
+	lrDirection_ = LRDirection::kRight;
+	turnFirstRotationY_ = 0.0f;
+	turnTimer_ = 0.0f;
+	worldTransform_.rotation_.y = std::numbers::pi_v<float> / 2.0f;
+
+	// 剣
+	swordWorldTransform_.translation_ = position;
+	swordWorldTransform_.rotation_ = {};
+	swordWorldTransform_.scale_ = swordScale_;
+
+	// HP
+	hp_ = maxHp_;
+	damageCoolTime_ = 0;
+
+	// 通常状態に戻す
+	state_ = std::make_unique<PlayerNormalState>();
+
+	// 操作禁止（開始演出が終わるまで）
+	isControllable_ = false;
+
+	// HPバーに通知
+	for (PlayerHpObserver* observer : observers_) {
+		if (observer != nullptr) {
+			observer->OnHpChanged(hp_, maxHp_);
+		}
+	}
+
+	// ワールド変換を更新
+	WorldTransformUpdate(worldTransform_);
+	WorldTransformUpdate(swordWorldTransform_);
+}
+
+#ifdef USE_IMGUI
+
+bool Player::DrawDebugGui() {
+
+	bool changed = false;
+
+	int oldHp = hp_;
+	int oldMaxHp = maxHp_;
+
+	// 項目名とスライダーの開始位置を統一
+	const float labelWidth = 135.0f;
+
+	// Float用スライダー
+	auto DrawFloat = [&](const char* label, const char* id, float* value, float min, float max, float defaultValue, const char* format) {
+		ImGui::AlignTextToFramePadding();
+		ImGui::Text("%s", label);
+		ImGui::SameLine(labelWidth);
+
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 65.0f);
+
+		if (ImGui::SliderFloat(id, value, min, max, format)) {
+			changed = true;
+		}
+
+		ImGui::SameLine();
+
+		std::string resetId = std::string("Reset") + id;
+		if (ImGui::Button(resetId.c_str(), ImVec2(60, 0))) {
+			*value = defaultValue;
+			changed = true;
+		}
+	};
+
+	// Int用スライダー
+	auto DrawInt = [&](const char* label, const char* id, int* value, int min, int max, int defaultValue) {
+		ImGui::AlignTextToFramePadding();
+		ImGui::Text("%s", label);
+		ImGui::SameLine(labelWidth);
+
+		ImGui::SetNextItemWidth(ImGui::GetContentRegionAvail().x - 65.0f);
+
+		if (ImGui::SliderInt(id, value, min, max)) {
+			changed = true;
+		}
+
+		ImGui::SameLine();
+
+		std::string resetId = std::string("Reset") + id;
+		if (ImGui::Button(resetId.c_str(), ImVec2(60, 0))) {
+			*value = defaultValue;
+			changed = true;
+		}
+	};
+
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "PLAYER PARAMETERS");
+	ImGui::Separator();
+	ImGui::Spacing();
+
+	ImGui::Columns(2, "PlayerDebugColumns", false);
+
+	// 左列：移動
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "MOVEMENT");
+	ImGui::Separator();
+
+	DrawFloat("Acceleration", "##Acceleration", &acceleration_, 0.0f, 0.1f, 0.045f, "%.3f");
+	DrawFloat("Attenuation", "##Attenuation", &attenuation_, 0.0f, 1.0f, 0.22f, "%.2f");
+	DrawFloat("Max Run Speed", "##MaxRunSpeed", &limitRunSpeed_, 0.0f, 0.5f, 0.22f, "%.3f");
+	DrawFloat("Turn Time", "##TurnTime", &timeTurn_, 0.01f, 1.0f, 0.16f, "%.2f");
+	DrawFloat("Landing Attenuation", "##LandingAttenuation", &attenuationLanding_, 0.0f, 1.0f, 0.03f, "%.2f");
+	DrawFloat("Wall Attenuation", "##WallAttenuation", &attenuationWall_, 0.0f, 1.0f, 0.2f, "%.2f");
+	DrawFloat("Ground Search Height", "##GroundSearchHeight", &groundSearchHeight_, 0.0f, 0.5f, 0.06f, "%.2f");
+	DrawFloat("Collision Blank", "##CollisionBlank", &collisionBlank_, 0.0f, 0.2f, 0.04f, "%.3f");
+	DrawFloat("Wall Fall Rate", "##WallFallRate", &wallFallRate_, 0.0f, 1.0f, 0.9f, "%.2f");
+
+	ImGui::Spacing();
+
+	// ジャンプ
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "JUMP");
+	ImGui::Separator();
+
+	DrawFloat("Gravity", "##Gravity", &gravityAcceleration_, 0.0f, 0.1f, 0.040f, "%.3f");
+	DrawFloat("Max Fall Speed", "##MaxFallSpeed", &limitFallSpeed_, 0.0f, 1.0f, 0.48f, "%.3f");
+	DrawFloat("Jump Power", "##JumpPower", &jumpAcceleration_, 0.0f, 1.0f, 0.52f, "%.3f");
+	DrawInt("Jump Buffer", "##JumpBufferFrame", &jumpBufferFrame_, 0, 30, 8);
+	DrawInt("Max Jump Count", "##MaxJumpCount", &maxJumpCount_, 1, 5, 2);
+	DrawFloat("Second Jump Fall Rate", "##SecondJumpFallRate", &secondJumpFallRate_, 0.0f, 1.0f, 0.98f, "%.2f");
+	DrawFloat("Second Jump Power Rate", "##SecondJumpPowerRate", &secondJumpPowerRate_, 0.1f, 2.0f, 1.0f, "%.2f");
+
+	// 右列
+	ImGui::NextColumn();
+
+	// プレイヤーサイズ
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "PLAYER SIZE");
+	ImGui::Separator();
+
+	DrawFloat("Width", "##Width", &width_, 0.1f, 2.0f, 0.8f, "%.2f");
+	DrawFloat("Height", "##Height", &height_, 0.1f, 2.0f, 0.8f, "%.2f");
+
+	ImGui::Spacing();
+
+	// 攻撃
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "ATTACK");
+	ImGui::Separator();
+
+	DrawInt("Duration", "##AttackFrame", &attackFrame_, 1, 60, 12);
+	DrawFloat("Attack Width", "##AttackWidth", &attackWidth_, 0.1f, 5.0f, 1.6f, "%.2f");
+	DrawFloat("Attack Height", "##AttackHeight", &attackHeight_, 0.1f, 5.0f, 1.6f, "%.2f");
+	DrawFloat("Attack Offset", "##AttackOffset", &attackOffset_, 0.0f, 3.0f, 0.7f, "%.2f");
+	DrawFloat("Sword Offset", "##SwordOffset", &swordOffsetX_, 0.0f, 3.0f, 1.3f, "%.2f");
+	DrawFloat("Sword Hitbox Length", "##SwordHitboxLength", &swordHitboxLength_, 0.1f, 3.0f, 1.0f, "%.2f");
+	DrawFloat("Sword Hitbox Width", "##SwordHitboxWidth", &swordHitboxWidth_, 0.1f, 2.0f, 0.3f, "%.2f");
+	DrawFloat("Sword Hitbox Height", "##SwordHitboxHeight", &swordHitboxHeight_, 0.1f, 3.0f, 0.8f, "%.2f");
+	DrawFloat("Sword Hitbox Depth", "##SwordHitboxDepth", &swordHitboxDepth_, 0.1f, 2.0f, 0.15f, "%.2f");
+	DrawFloat("Sword Hitbox Center", "##SwordHitboxCenter", &swordHitboxCenterRate_, 0.0f, 1.0f, 0.25f, "%.2f");
+
+	ImGui::Spacing();
+
+	// HP
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "HP");
+	ImGui::Separator();
+
+	DrawInt("Max HP", "##MaxHP", &maxHp_, 1, 100, 20);
+
+	if (hp_ > maxHp_) {
+		hp_ = maxHp_;
+	}
+
+	DrawInt("Current HP", "##CurrentHP", &hp_, 0, maxHp_, 20);
+
+	if (hp_ > maxHp_) {
+		hp_ = maxHp_;
+	}
+
+	ImGui::Spacing();
+
+	if (ImGui::Button("Recover HP", ImVec2(120, 25))) {
+		hp_ = maxHp_;
+		changed = true;
+	}
+
+	ImGui::Spacing();
+
+	// ダメージ
+	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "DAMAGE");
+	ImGui::Separator();
+
+	DrawInt("Invincible Frames", "##DamageCoolTime", &damageCoolTimeFrame_, 0, 180, 60);
+
+	ImGui::Columns(1);
+
+	ImGui::Spacing();
+	ImGui::Separator();
+
+	// 初期値に戻す
+	if (ImGui::Button("Reset Parameters", ImVec2(180, 30))) {
+		acceleration_ = 0.045f;
+		attenuation_ = 0.22f;
+		limitRunSpeed_ = 0.22f;
+
+		gravityAcceleration_ = 0.040f;
+		limitFallSpeed_ = 0.48f;
+		jumpAcceleration_ = 0.52f;
+		jumpBufferFrame_ = 8;
+		maxJumpCount_ = 2;
+
+		width_ = 0.8f;
+		height_ = 0.8f;
+
+		attackFrame_ = 12;
+		attackWidth_ = 1.6f;
+		attackHeight_ = 1.6f;
+		attackOffset_ = 0.7f;
+		swordOffsetX_ = 1.3f;
+
+		damageCoolTimeFrame_ = 60;
+
+		maxHp_ = 20;
+		hp_ = maxHp_;
+		timeTurn_ = 0.16f;
+		attenuationLanding_ = 0.03f;
+		attenuationWall_ = 0.2f;
+		secondJumpFallRate_ = 0.98f;
+		groundSearchHeight_ = 0.06f;
+		collisionBlank_ = 0.04f;
+		wallFallRate_ = 0.9f;
+
+		secondJumpPowerRate_ = 1.0f;
+
+		swordHitboxLength_ = 1.0f;
+		swordHitboxWidth_ = 0.3f;
+		swordHitboxHeight_ = 0.8f;
+		swordHitboxDepth_ = 0.15f;
+		swordHitboxCenterRate_ = 0.25f;
+
+		changed = true;
+	}
+
+	if (hp_ != oldHp || maxHp_ != oldMaxHp) {
+		for (PlayerHpObserver* observer : observers_) {
+			if (observer != nullptr) {
+				observer->OnHpChanged(hp_, maxHp_);
+			}
+		}
+	}
+
+	return changed;
+}
+
+#endif

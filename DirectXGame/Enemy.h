@@ -9,6 +9,43 @@
 class Player;
 class MapChipField;
 
+struct EnemyParameters {
+	// 移動
+	float walkSpeed = 0.02f;
+	float moveDuration = 2.0f;
+	float waitDuration = 1.0f;
+
+	// サイズ・衝突
+	float width = 0.8f;
+	float height = 0.8f;
+	float blank = 0.04f;
+	float floorAheadDistance = 0.15f;
+
+	// 落下
+	float gravity = 0.02f;
+	float maxFallSpeed = 0.42f;
+	float fallDeathY = -10.0f;
+
+	// HP・ダメージ
+	int maxHp = 3;
+	int invincibleFrame = 20;
+
+	// ノックバック
+	float knockbackAttenuation = 0.85f;
+	float knockbackPower = 0.25f;
+	float knockbackTurnThreshold = 0.01f;
+
+	// 待機・移動アニメーション
+	float baseAngle = -1.5f;
+	float neckRollAngle = 1.0f;
+	float neckRollSpeed = 4.0f;
+	float neckNodAngle = 0.3f;
+	float neckNodSpeed = 2.0f;
+	float bodySwayAmount = 0.01f;
+	float bodySwaySpeed = 0.8f;
+	float returnSpeed = 0.12f;
+};
+
 /// <summary>
 /// 敵
 /// </summary>
@@ -48,7 +85,7 @@ public:
 	}
 
 	// 歩行速度を取得
-	float GetWalkSpeed() const { return kWalkSpeed; }
+	float GetWalkSpeed() const { return GetParameters().walkSpeed; }
 
 	// 進行方向を反転
 	void ReverseVelocityX() { velocity_.x *= -1.0f; }
@@ -87,6 +124,14 @@ public:
 	// 死亡状態の処理
 	bool UpdateDeadState();
 
+	// 敵の共通パラメータ
+	static EnemyParameters& GetParameters() {
+		static EnemyParameters parameters;
+		return parameters;
+	}
+
+	void SetMaxHp(int maxHp) { hp_ = maxHp; }
+
 private:
 	// 敵の剣との当たり判定
 	void CheckHitByPlayerSword(const Player* player);
@@ -106,9 +151,6 @@ private:
 	// マップチップフィールド
 	MapChipField* mapChipField_ = nullptr;
 
-	// 歩行の速さ
-	static inline const float kWalkSpeed = 0.02f;
-
 	// 速度
 	KamataEngine::Vector3 velocity_ = {};
 
@@ -124,13 +166,6 @@ private:
 	// 経過時間
 	float walkTimer_ = 0.0f;
 
-	// キャラクターの当たり判定サイズ
-	static inline const float kWidth = 0.8f;
-	static inline const float kHeight = 0.8f;
-
-	// 壁との当たり判定
-	static inline const float kBlank = 0.04f;
-
 	// 左右の壁との当たり判定
 	void CheckMapCollisionX(float& moveX);
 
@@ -143,9 +178,6 @@ private:
 	// 落下速度
 	float fallSpeed_ = 0.0f;
 
-	// 重力
-	static inline const float kGravity = 0.02f;
-
 	// ===== ダメージ関連 =====
 
 	// HP
@@ -156,16 +188,9 @@ private:
 
 	// 無敵時間
 	int invincibleTimer_ = 0;
-	static constexpr int kInvincibleFrame = 8;
 
 	// ノックバック速度
 	KamataEngine::Vector3 knockbackVelocity_{0, 0, 0};
-
-	// ノックバック減衰率
-	static constexpr float kKnockbackAttenuation = 0.85f;
-
-	// ノックバックの強さ
-	static inline const float kKnockbackPower = 0.25f;
 
 	// 現在の状態
 	std::unique_ptr<EnemyState> state_;
@@ -174,7 +199,4 @@ private:
 	std::unique_ptr<EnemyMovementStrategy> movementStrategy_;
 
 	float stateTimer_ = 0.0f;
-
-	const float moveDuration_ = 2.0f; // 2秒間移動
-	const float waitDuration_ = 1.0f; // 1秒間停止
 };

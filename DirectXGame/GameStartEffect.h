@@ -1,8 +1,8 @@
 #pragma once
 
-#include "KamataEngine.h"
 #include "Effect.h"
 #include "GameStartEffectState.h"
+#include "KamataEngine.h"
 #include <memory>
 
 class GameStartEffect : public Effect {
@@ -17,7 +17,7 @@ public:
 	void Draw() override;
 
 	// 演出が終了したか
-	bool IsFinished() const { return timer_ >= kGameStartFrame; }
+	bool IsFinished() const { return timer_ >= stagePreviewFrame_ + countdownFrame_ + goFrame_; }
 
 	// 演出中の表示番号
 	int GetCountdownNumber() const { return countdownNumber_; }
@@ -25,8 +25,23 @@ public:
 	// 経過時間
 	int GetTimer() const { return timer_; }
 
-private:
+	// 演出時間の取得
+	int GetStagePreviewFrame() const { return stagePreviewFrame_; }
+	int GetCountdownFrame() const { return countdownFrame_; }
+	int GetGoFrame() const { return goFrame_; }
 
+	// 演出時間の変更
+	void SetStagePreviewFrame(int value) { stagePreviewFrame_ = value; }
+	void SetCountdownFrame(int value) { countdownFrame_ = value; }
+	void SetGoFrame(int value) { goFrame_ = value; }
+
+	// パラメータ初期化
+	void ResetParameters();
+
+	// ゲーム開始演出を最初から再生する
+	void Restart();
+
+private:
 	friend class GameStartStagePreviewState;
 	friend class GameStartCountdownState;
 	friend class GameStartGoState;
@@ -39,12 +54,11 @@ private:
 	// 演出タイマー
 	int timer_ = 0;
 
-	// ステージ確認1秒 + カウントダウン3秒 + GO! 0.5秒
-	static constexpr int kStagePreviewFrame = 60;
-	static constexpr int kCountdownFrame = 180;
-	static constexpr int kGoFrame = 30;
-	static constexpr int kGameStartFrame = kStagePreviewFrame + kCountdownFrame + kGoFrame;
-
+	// 演出時間
+	int stagePreviewFrame_ = 60;
+	int countdownFrame_ = 180;
+	int goFrame_ = 30;
+		
 	// カウントダウン表示番号
 	int countdownNumber_ = 0;
 

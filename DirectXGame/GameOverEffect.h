@@ -22,6 +22,24 @@ public:
 	// 演出中かどうか
 	bool IsPlaying() const { return isPlaying_; }
 
+	// ゲームオーバー演出をリセットする
+	void Reset(KamataEngine::Camera& camera);
+
+	// 演出パラメータ取得・変更
+	int GetGameOverFrame() const { return gameOverFrame_; }
+	int GetFlashFrame() const { return flashFrame_; }
+	int GetZoomFrame() const { return zoomFrame_; }
+	float GetFlashAlpha() const { return flashAlpha_; }
+	float GetZoomAmount() const { return zoomAmount_; }
+
+	void SetGameOverFrame(int value) { gameOverFrame_ = value; }
+	void SetFlashFrame(int value) { flashFrame_ = value; }
+	void SetZoomFrame(int value) { zoomFrame_ = value; }
+	void SetFlashAlpha(float value) { flashAlpha_ = value; }
+	void SetZoomAmount(float value) { zoomAmount_ = value; }
+
+	void ResetParameters();
+
 private:
 
 	friend class GameOverEffectFlashState;
@@ -39,13 +57,19 @@ private:
 	int timer_ = 0;
 
 	// 演出時間
-	static constexpr int kGameOverFrame = 90;
+	int gameOverFrame_ = 90;
+
+	// 赤いフラッシュの強さ
+	float flashAlpha_ = 0.55f;
+
+	// カメラズーム量
+	float zoomAmount_ = 0.35f;
 
 	// 赤い衝撃演出の時間
-	static constexpr int kFlashFrame = 10;
+	int flashFrame_ = 10;
 
 	// カメラズームの時間
-	static constexpr int kZoomFrame = 30;
+	int zoomFrame_ = 30;
 
 	// 開始時のカメラ画角
 	float startFovY_ = 0.0f;

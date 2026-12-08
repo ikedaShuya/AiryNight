@@ -13,6 +13,9 @@ class MapChipField {
 public:
 	void ResetMapChipData();
 
+	// 横幅・高さを変更し、マップ全体を新しいサイズに合わせて縮小・拡大する
+	void ResizeMap(uint32_t width, uint32_t height);
+
 	void LoadMapChipCsv(const std::string& filePath);
 
 	MapChipType GetMapChipTypeByIndex(uint32_t xIndex, uint32_t yIndex);
@@ -20,8 +23,8 @@ public:
 	KamataEngine::Vector3 GetMapChipPositionByIndex(uint32_t xIndex, uint32_t yIndex);
 
 	// 要素数
-	uint32_t GetNumBlockVertical() const { return kNumBlockVertical; }
-	uint32_t GetNumBlockHorizontal() const { return kNumBlockHorizontal; }
+	uint32_t GetNumBlockVertical() const { return numBlockVertical_; }
+	uint32_t GetNumBlockHorizontal() const { return numBlockHorizontal_; }
 
 	struct IndexSet {
 		uint32_t xIndex;
@@ -32,10 +35,10 @@ public:
 
 	// 範囲矩形
 	struct Rect {
-		float left;   // 左端
-		float right;  // 右端
-		float bottom; // 下端
-		float top;    // 上端
+		float left;
+		float right;
+		float bottom;
+		float top;
 	};
 
 	Rect GetRectByIndex(uint32_t xIndex, uint32_t yIndex);
@@ -44,11 +47,9 @@ public:
 	void SetMapChipTypeByIndex(uint32_t xIndex, uint32_t yIndex, MapChipType type);
 
 	// マップチップデータをCSVに保存する
-	void SaveMapChipCsv(const std::string& filePath);
+	bool SaveMapChipCsv(const std::string& filePath);
 
 private:
-
-	// マップチップデータ
 	struct MapChipData {
 		std::vector<std::vector<MapChipType>> data;
 	};
@@ -56,9 +57,12 @@ private:
 	// 1ブロックのサイズ
 	static inline const float kBlockWidth = 1.0f;
 	static inline const float kBlockHeight = 1.0f;
-	// ブロックの個数
-	static inline const uint32_t kNumBlockVertical = 20;
-	static inline const uint32_t kNumBlockHorizontal = 100;
 
+	// 初期サイズ。CSV読み込み時やエディタから変更できる。
+	static inline const uint32_t kDefaultNumBlockVertical = 20;
+	static inline const uint32_t kDefaultNumBlockHorizontal = 100;
+
+	uint32_t numBlockVertical_ = kDefaultNumBlockVertical;
+	uint32_t numBlockHorizontal_ = kDefaultNumBlockHorizontal;
 	MapChipData mapChipData_;
 };

@@ -1,14 +1,50 @@
 #pragma once
 
 #include "Enemy.h"
-#include "Player.h"
 #include "ParticleManager.h"
+#include "Player.h"
 #include <list>
 #include <memory>
 
 class CollisionManager {
 public:
 	bool CheckAllCollisions(Player* player, const std::list<std::unique_ptr<Enemy>>& enemies, ParticleManager* particleManager, ParticleManager* deathParticleManager);
+
+	// 攻撃パーティクルの設定
+	struct AttackParticleSettings {
+		int count = 12;
+		float minSpeed = 0.08f;
+		float maxSpeed = 0.18f;
+		float minScale = 0.12f;
+		float maxScale = 0.245f;
+		int minLifeTime = 30;
+		int maxLifeTime = 45;
+
+		float accelerationRate = 0.02f;
+		float rotationSpeedX = 0.1f;
+		float rotationSpeedY = 0.2f;
+		float rotationSpeedZ = 0.15f;
+	};
+
+	// 敵撃破パーティクルの設定
+	struct DeathParticleSettings {
+		int count = 45;
+		float minSpeed = 0.06f;
+		float maxSpeed = 0.16f;
+		float minScale = 0.10f;
+		float maxScale = 0.385f;
+		int lifeTime = 45;
+
+		float accelerationRate = 0.015f;
+		float upwardAcceleration = 0.0003f;
+		float rotationSpeed = 1.0f;
+	};
+
+	AttackParticleSettings attackSettings_;
+	DeathParticleSettings deathSettings_;
+
+	AttackParticleSettings& GetAttackSettings() { return attackSettings_; }
+	DeathParticleSettings& GetDeathSettings() { return deathSettings_; }
 
 private:
 	// キャラクター同士の当たり判定
