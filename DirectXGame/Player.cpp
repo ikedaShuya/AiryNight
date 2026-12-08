@@ -521,18 +521,6 @@ void Player::ProcessJump() {
 			lrDirection_ = LRDirection::kRight;
 		}
 
-	// 壁ジャンプ
-	if (!onGround_ && (isTouchingRightWall_ || isTouchingLeftWall_)) {
-
-		// 壁と反対方向へ飛ぶ
-		if (isTouchingRightWall_) {
-			velocity_.x = -kWallJumpSpeed;
-			lrDirection_ = LRDirection::kLeft;
-		} else {
-			velocity_.x = kWallJumpSpeed;
-			lrDirection_ = LRDirection::kRight;
-		}
-
 		velocity_.y = kWallJumpPower;
 		wallJumpLockTimer_ = kWallJumpLockFrame;
 		jumpCount_ = 1;
@@ -1067,7 +1055,6 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 			// 着地状態に切り替える（落下を止める）
 			// 着地時にX速度を減衰
 			velocity_.x *= (1.0f - attenuationLanding_);
-			velocity_.x *= (1.0f - kAttenuationLanding);
 			// Y速度をゼロにする
 			velocity_.y = 0.0f;
 			jumpCount_ = 0;
@@ -1082,7 +1069,6 @@ void Player::UpdateOnWall(const CollisionMapInfo& info) {
 
 	if (!info.hitWall) {
 		return;
-		velocity_.x *= (1.0f - kAttenuationWall);
 	}
 	// 壁接触による横方向の減速
 	velocity_.x *= (1.0f - attenuationWall_);
@@ -1095,7 +1081,6 @@ void Player::UpdateOnWall(const CollisionMapInfo& info) {
 		}
 	}
 }
-}
 
 AABB Player::GetSwordAABB() const {
 
@@ -1106,20 +1091,15 @@ AABB Player::GetSwordAABB() const {
 	float swordWidth = swordHitboxWidth_ * scale.y;
 	float swordHeight = swordHitboxHeight_ * scale.z;
 	float swordDepth = swordHitboxDepth_ * scale.z;
-	Vector3 center{};
-	AABB aabb{};
-	float swordDepth = 0.15f * scale.z; // 深さはz方向のスケールで調整
 
-		float angleZ = swordWorldTransform_.rotation_.z;
-		Vector3 forward = Vector3(dir * std::cos(angleZ), 0.0f, 0.0f);
+	float angleZ = swordWorldTransform_.rotation_.z;
+	Vector3 forward = Vector3(dir * std::cos(angleZ), 0.0f, 0.0f);
 
 	// 剣の中心を少し手前にずらす（剣先すぎると当たらないので）
-	Vector3 center = pos + forward * (swordLength * 0.25f);
+	Vector3 center = pos + forward * (swordHitboxLength_ * swordHitboxCenterRate_);
 
 	AABB aabb{};
-
 	aabb.min = {center.x - swordWidth / 2.0f, center.y - swordHeight / 2.0f, center.z - swordDepth / 2.0f};
-
 	aabb.max = {center.x + swordWidth / 2.0f, center.y + swordHeight / 2.0f, center.z + swordDepth / 2.0f};
 
 	return aabb;

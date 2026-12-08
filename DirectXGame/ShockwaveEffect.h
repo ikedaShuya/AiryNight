@@ -8,6 +8,10 @@ public:
 	void Start(const KamataEngine::Vector3& position);
 	void Update();
 	void Draw();
+	void Reset() {
+		timer_ = 0;
+		isActive_ = false;
+	}
 
 	bool IsActive() const { return isActive_; }
 

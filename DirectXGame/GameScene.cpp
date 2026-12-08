@@ -414,9 +414,13 @@ void GameScene::RestartGame() {
 	GenerateBlocks();
 	GenerateEnemies();
 
-	// パーティクルを消す
+	// パーティクルと残っている戦闘演出を消す
 	particleManager_.Clear();
 	deathParticleManager_.Clear();
+	chargeParticleManager_.Clear();
+	dashAfterimage_.Clear();
+	shockwaveEffect_.Reset();
+	hitStopTimer_ = 0;
 
 	// カメラを初期位置に戻す
 	CController_->Reset();

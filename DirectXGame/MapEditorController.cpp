@@ -1067,7 +1067,7 @@ bool MapEditorController::Update(
 				ImGui::SameLine();
 
 				if (ImGui::Button("Reset##ContactDamage")) {
-					player->SetContactDamage(20);
+					player->SetContactDamage(4);
 					changed = true;
 				}
 
@@ -1099,7 +1099,7 @@ bool MapEditorController::Update(
 
 				// 全パラメータを初期値に戻す
 				if (ImGui::Button("Reset All", ImVec2(-1.0f, 35.0f))) {
-					player->SetContactDamage(20);
+					player->SetContactDamage(4);
 					player->SetPlayerAttackDamage(1);
 					changed = true;
 				}

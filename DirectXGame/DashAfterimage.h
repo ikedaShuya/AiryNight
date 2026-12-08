@@ -28,6 +28,8 @@ public:
 	// 描画
 	void Draw();
 
+	void Clear() { afterimages_.clear(); }
+
 private:
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;
