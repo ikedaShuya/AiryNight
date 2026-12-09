@@ -1,168 +1,133 @@
 #pragma once
+
+// ============================================================
+// インクルード
+// ============================================================
+#include "Character.h"
 #include "KamataEngine.h"
 #include "Math.h"
-#include "Character.h"
 #include "PlayerState.h"
-#include "PlayerHpObserver.h"
-#include "DashAfterimage.h"
-#include <vector>
+
 #include <memory>
+#include <vector>
 
+// ============================================================
+// 前方宣言
+// ============================================================
 class MapChipField;
-
 class Enemy;
-
 class ParticleManager;
+class DashAfterimage;
+class PlayerHpObserver;
 
-/// <summary>
-/// 自キャラ
-/// </summary>
+// ============================================================
+// Player
+// ============================================================
 class Player : public Character {
 public:
-	/// <summary>
-	/// 初期化
-	/// </summary>
+	// --------------------------------------------------------
+	// 1. 基本機能
+	// --------------------------------------------------------
 	void Initialize(KamataEngine::Model* model, KamataEngine::Model* swordModel, KamataEngine::Camera* camera, const KamataEngine::Vector3& position);
 
-	/// <summary>
-	/// 更新
-	/// </summary>
 	void Update();
-
-	/// <summary>
-	/// 描画
-	/// </summary>
 	void Draw() override;
-	
-	// 左右
+	bool DrawDebugGui();
+
+	// --------------------------------------------------------
+	// 2. 位置・移動
+	// --------------------------------------------------------
 	enum class LRDirection {
 		kRight,
 		kLeft,
 	};
 
-	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
+	void SetPosition(const KamataEngine::Vector3& position);
+	void ResetForRestart(const KamataEngine::Vector3& position);
+	void UpdateMovement();
 
-	void SetDashAfterimage(DashAfterimage* afterimage) { dashAfterimage_ = afterimage; }
+	KamataEngine::Vector3 GetWorldPosition() const override;
 
 	const KamataEngine::WorldTransform& GetWorldTransform() const { return worldTransform_; }
 
 	const KamataEngine::Vector3& GetVelocity() const { return velocity_; }
 
-	// ワールド座標を取得
-	KamataEngine::Vector3 GetWorldPosition() const override;
-
-	// AABBを取得
-	AABB GetAABB() const override;
-
-	// 衝突応答
-	void OnCollision(const Enemy* enemy);
-
-	// 攻撃判定AABBを取得
-	AABB GetAttackAABB() const;
-
 	LRDirection GetLRDirection() const { return lrDirection_; }
 
-	AABB GetSwordAABB() const;
+	// --------------------------------------------------------
+	// 3. 状態取得
+	// --------------------------------------------------------
+	bool IsDead() const { return hp_ <= 0; }
 
 	bool IsAttacking() const { return isAttacking_; }
-	bool IsDashing() const { return dashTimer_ > 0; }
+
+	bool IsChargedAttack() const { return isChargedAttack_; }
+
+	int GetHp() const { return hp_; }
 
 	int GetAttackComboStep() const { return comboStep_; }
+
+	// --------------------------------------------------------
+	// 4. 当たり判定
+	// --------------------------------------------------------
+	AABB GetAABB() const override;
+	AABB GetAttackAABB() const;
+	AABB GetSwordAABB() const;
+
+	void OnCollision(const Enemy* enemy);
 
 	bool HasHitEnemy(const Enemy* enemy) const;
 	void RegisterHitEnemy(Enemy* enemy);
 
-	// 攻撃処理を更新
+	// --------------------------------------------------------
+	// 5. 攻撃・ダメージ
+	// --------------------------------------------------------
 	void UpdateAttack() { ProcessAttack(); }
 
-	// 移動・物理処理を更新
-	void UpdateMovement();
-
-	int GetHp() const { return hp_; }
-	int GetMaxHp() const { return maxHp_; }
-
-	KamataEngine::Vector3 GetHeadWorldPosition() const;
-
-	bool IsDead() const { return hp_ <= 0; }
-
-	// プレイヤー操作の許可
-	void SetControllable(bool controllable) { isControllable_ = controllable; }
-
-	// コマンドからの操作要求
-	void RequestMoveLeft() { requestMoveLeft_ = true; }
-	void RequestMoveRight() { requestMoveRight_ = true; }
-	void RequestJump() { requestJump_ = true; }
-	void RequestAttack() { requestAttack_ = true; }
-	void RequestDash() { requestDash_ = true; }
-
-	// プレイヤーの位置を変更
-	void SetPosition(const KamataEngine::Vector3& position) {
-		worldTransform_.translation_ = position;
-		velocity_ = {};
-		onGround_ = false;
-		jumpCount_ = 0;
-		jumpBufferTimer_ = 0;
-		isAttacking_ = false;
-		attackTimer_ = 0;
-		requestDash_ = false;
-		dashTimer_ = 0;
-		dashCoolTime_ = 0;
-		dashEndTimer_ = 0;
-		isTouchingRightWall_ = false;
-		isTouchingLeftWall_ = false;
-		wallJumpLockTimer_ = 0;
-		isAttacking_ = false;
-		attackTimer_ = 0;
-		comboStep_ = 0;
-		comboQueued_ = false;
-		hitEnemies_.clear();
-		attackStartedInAir_ = false;
-		isChargingAttack_ = false;
-		requestChargedAttack_ = false;
-		isChargedAttack_ = false;
-		wasJPressed_ = false;
-		chargeTimer_ = 0;
-	}
-
-	// ゲーム再スタート時の初期化
-	void ResetForRestart(const KamataEngine::Vector3& position);
-
-	// HP監視オブザーバーを登録
-	void AddHpObserver(PlayerHpObserver* observer) {
-		if (observer == nullptr) {
-			return;
-		}
-
-		observers_.push_back(observer);
-		observer->OnHpChanged(hp_, maxHp_);
-	}
-
-	// 溜め攻撃中か
-	bool IsChargedAttack() const { return isChargedAttack_; }
-
-	// 攻撃ダメージ
 	int GetAttackDamage() const { return isChargedAttack_ ? playerAttackDamage_ * 2 : playerAttackDamage_; }
 
-	// 溜め攻撃用パーティクルを設定
-	void SetChargeParticleManager(ParticleManager* particleManager) { chargeParticleManager_ = particleManager; }
-
-	// デバッグ用GUI
-	bool DrawDebugGui();
-
-	// Combat Debug用
 	int GetContactDamage() const { return contactDamage_; }
+
 	int GetPlayerAttackDamage() const { return playerAttackDamage_; }
 
 	void SetContactDamage(int damage) { contactDamage_ = damage; }
+
 	void SetPlayerAttackDamage(int damage) { playerAttackDamage_ = damage; }
 
+	// --------------------------------------------------------
+	// 6. 操作要求
+	// --------------------------------------------------------
+	void SetControllable(bool controllable) { isControllable_ = controllable; }
+
+	void RequestMoveLeft() { requestMoveLeft_ = true; }
+
+	void RequestMoveRight() { requestMoveRight_ = true; }
+
+	void RequestJump() { requestJump_ = true; }
+
+	void RequestDash() { requestDash_ = true; }
+
+	// --------------------------------------------------------
+	// 7. 外部オブジェクトとの接続
+	// --------------------------------------------------------
+	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
+
+	void SetDashAfterimage(DashAfterimage* afterimage) { dashAfterimage_ = afterimage; }
+
+	void SetChargeParticleManager(ParticleManager* particleManager) { chargeParticleManager_ = particleManager; }
+
+	void AddHpObserver(PlayerHpObserver* observer);
+
 private:
-
-	// ============================
+	// ========================================================
 	// 内部処理
-	// ============================
+	// ========================================================
 
-	// マップとの当たり判定情報
+	void UpdateTransform();
+
+	// --------------------------------------------------------
+	// 8. 内部データ型
+	// --------------------------------------------------------
 	struct CollisionMapInfo {
 		bool ceiling = false;
 		bool landing = false;
@@ -172,79 +137,59 @@ private:
 		KamataEngine::Vector3 move{};
 	};
 
-	// 角
-	enum Corner {
-		kRightBottom, // 右下
-		kLeftBottom,  // 左下
-		kRightTop,    // 右上
-		kLeftTop,     // 左上
+	enum Corner { kRightBottom, kLeftBottom, kRightTop, kLeftTop, kNumCorner };
 
-		kNumCorner // 要素数
-	};
-
-	// プレイヤーの横移動入力を処理する
+	// --------------------------------------------------------
+	// 9. 入力・移動処理
+	// --------------------------------------------------------
 	void InputHorizontal();
-
-	// 移動入力
 	void InputMove();
 
-	// ジャンプ処理
 	void ProcessJump();
-
-	// 壁ジャンプ処理
-	void ProcessWallJump();
-
-	// ダッシュ処理
 	void ProcessDash();
 
-	// 重力による落下処理
 	void ApplyGravity();
 
-	// マップ衝突判定
-	void CheckMapCollision(CollisionMapInfo& info);
+	void UpdateInput();
 
+	// --------------------------------------------------------
+	// 10. マップ衝突処理
+	// --------------------------------------------------------
+	void CheckMapCollision(CollisionMapInfo& info);
 	void CheckMapCollisionUp(CollisionMapInfo& info);
 	void CheckMapCollisionDown(CollisionMapInfo& info);
 	void CheckMapCollisionRight(CollisionMapInfo& info);
 	void CheckMapCollisionLeft(CollisionMapInfo& info);
 
-	// 角の位置を取得
 	KamataEngine::Vector3 CornerPosition(const KamataEngine::Vector3& center, Corner corner);
 
-	// 接地状態の切り替え
 	void UpdateOnGround(const CollisionMapInfo& info);
-
-	// 壁に接触している場合の処理
 	void UpdateOnWall(const CollisionMapInfo& info);
 
-	// 近接攻撃
+	// --------------------------------------------------------
+	// 11. 攻撃・ダメージ処理
+	// --------------------------------------------------------
 	void ProcessAttack();
-
-	// ダメージ処理
 	void TakeDamage(int damage);
 
-	// ============================
-	// モデル・カメラ関連
-	// ============================
+	// ========================================================
+	// メンバ変数
+	// ========================================================
 
-	// ワールド変換
+	// --------------------------------------------------------
+	// 12. モデル・カメラ
+	// --------------------------------------------------------
 	KamataEngine::WorldTransform worldTransform_;
-
-	// モデル
-	KamataEngine::Model* model_ = nullptr;      // プレイヤー
-	KamataEngine::Model* modelSword_ = nullptr; // 剣
-
-	// カメラ
+	KamataEngine::Model* model_ = nullptr;
+	KamataEngine::Model* modelSword_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;
 
-	// ============================
-	// 移動・物理パラメータ
-	// ============================
+	// --------------------------------------------------------
+	// 13. 移動・物理
+	// --------------------------------------------------------
+	KamataEngine::Vector3 velocity_{};
 
-	// 移動速度
-	KamataEngine::Vector3 velocity_ = {};
-
-	// 加速・減衰
+	// 地上移動
 	float acceleration_ = 0.045f;
 	float attenuation_ = 0.22f;
 	float limitRunSpeed_ = 0.22f;
@@ -253,44 +198,37 @@ private:
 	static inline const float kAirAcceleration = 0.035f;
 	static inline const float kAirAttenuation = 0.04f;
 
-	// 重力・ジャンプ
+	// 重力
 	float gravityAcceleration_ = 0.040f;
 	float limitFallSpeed_ = 0.48f;
-	float jumpAcceleration_ = 0.52f;
 
-	// 接地判定
-	static inline const float kGroundHeight = 1.0f;
 	float groundSearchHeight_ = 0.06f;
-
 	bool onGround_ = false;
 
-	// ============================
-	// 旋回処理
-	// ============================
-
+	// --------------------------------------------------------
+	// 14. 向き・旋回
+	// --------------------------------------------------------
 	LRDirection lrDirection_ = LRDirection::kRight;
 
-	// 旋回制御
 	float turnFirstRotationY_ = 0.0f;
 	float turnTimer_ = 0.0f;
 	float timeTurn_ = 0.16f;
 
-	// ============================
-	// 当たり判定・フィールド
-	// ============================
-
-	// キャラクターサイズ
+	// --------------------------------------------------------
+	// 15. マップ・当たり判定
+	// --------------------------------------------------------
 	float width_ = 0.8f;
 	float height_ = 0.8f;
 
-	// フィールド
 	MapChipField* mapChipField_ = nullptr;
 
-	// 接触時減衰
 	float attenuationLanding_ = 0.03f;
 	float attenuationWall_ = 0.2f;
+	float collisionBlank_ = 0.04f;
 
-	// 壁滑り・壁ジャンプ
+	// --------------------------------------------------------
+	// 16. 壁滑り・壁ジャンプ
+	// --------------------------------------------------------
 	static inline const float kWallSlideSpeed = 0.12f;
 	static inline const float kWallJumpSpeed = 0.30f;
 	static inline const float kWallJumpPower = 0.55f;
@@ -301,21 +239,24 @@ private:
 	bool isTouchingLeftWall_ = false;
 	int wallJumpLockTimer_ = 0;
 
-	// ============================
-	// ジャンプ関連
-	// ============================
+	float wallFallRate_ = 0.9f;
 
+	// --------------------------------------------------------
+	// 17. ジャンプ
+	// --------------------------------------------------------
 	int jumpBufferTimer_ = 0;
 	int jumpBufferFrame_ = 8;
 
-	// ジャンプ回数
 	int jumpCount_ = 0;
 	int maxJumpCount_ = 2;
 
-	// ============================
-	// ダッシュ関連
-	// ============================
+	float jumpAcceleration_ = 0.52f;
+	float secondJumpFallRate_ = 0.98f;
+	float secondJumpPowerRate_ = 1.0f;
 
+	// --------------------------------------------------------
+	// 18. ダッシュ
+	// --------------------------------------------------------
 	bool requestDash_ = false;
 
 	int dashTimer_ = 0;
@@ -323,17 +264,38 @@ private:
 
 	static constexpr int kDashFrame = 14;
 	static constexpr int kDashCoolTime = 35;
-
 	static inline const float kDashSpeed = 0.38f;
 
-	// ============================
-	// 近接攻撃関連
-	// ============================
+	int dashEndTimer_ = 0;
+	static constexpr int kDashEndFrame = 10;
 
-	// 攻撃状態
+	DashAfterimage* dashAfterimage_ = nullptr;
+	int dashAfterimageTimer_ = 0;
+
+	// --------------------------------------------------------
+	// 19. 近接攻撃・コンボ
+	// --------------------------------------------------------
 	bool isAttacking_ = false;
+	bool attackStartedInAir_ = false;
 
-	// 溜め攻撃
+	int attackTimer_ = 0;
+	int attackFrame_ = 12;
+
+	int comboStep_ = 0;
+	bool comboQueued_ = false;
+
+	static constexpr int kMaxComboStep = 3;
+	static constexpr int kComboInputWindow = 6;
+
+	std::vector<Enemy*> hitEnemies_;
+
+	float attackWidth_ = 1.6f;
+	float attackHeight_ = 1.6f;
+	float attackOffset_ = 0.7f;
+
+	// --------------------------------------------------------
+	// 20. 溜め攻撃
+	// --------------------------------------------------------
 	bool isChargingAttack_ = false;
 	bool requestChargedAttack_ = false;
 	bool isChargedAttack_ = false;
@@ -345,95 +307,51 @@ private:
 	static constexpr int kChargeMaxFrame = 30;
 	static constexpr int kChargedAttackFrame = 18;
 
-	// 攻撃開始時に空中だったか
-	bool attackStartedInAir_ = false;
+	ParticleManager* chargeParticleManager_ = nullptr;
 
-	// 攻撃タイマー
-	int attackTimer_ = 0;
-	int attackFrame_ = 12;
-
-	// コンボ
-	int comboStep_ = 0;
-	bool comboQueued_ = false;
-	static constexpr int kMaxComboStep = 3;
-	static constexpr int kComboInputWindow = 6;
-
-	// この攻撃段階ですでに当たった敵
-	std::vector<Enemy*> hitEnemies_;
-
-	// 攻撃判定
-	float attackWidth_ = 1.6f;
-	float attackHeight_ = 1.6f;
-	float attackOffset_ = 0.7f;
-
-	// 攻撃開始時の姿勢保存
-	float attackStartPosX_ = 0.0f;
-	float attackStartRotationX_ = 0.0f;
-
-	// ============================
-	// 剣関連
-	// ============================
-
-	// ワールド変換
+	// --------------------------------------------------------
+	// 21. 剣
+	// --------------------------------------------------------
 	KamataEngine::WorldTransform swordWorldTransform_;
 
 	KamataEngine::Vector3 swordStartRotation_{};
 	KamataEngine::Vector3 swordStartTranslation_{};
 	KamataEngine::Vector3 swordScale_{};
 
-	// ============================
-	// HP・ダメージ
-	// ============================
-
-	int hp_ = 20;
-	int maxHp_ = 20;
-
-	// ダメージ無敵時間
-	int damageCoolTime_ = 0;
-	int damageCoolTimeFrame_ = 60;
-
-	// 操作可能か
-	bool isControllable_ = true;
-
-	// コマンドからの操作要求フラグ
-	bool requestMoveLeft_ = false;
-	bool requestMoveRight_ = false;
-	bool requestJump_ = false;
-	bool requestAttack_ = false;
-
-	// 現在の状態
-	std::unique_ptr<PlayerState> state_;
-
-	// HP監視オブザーバー
-	std::vector<PlayerHpObserver*> observers_;
-
-	// ダッシュ残像
-	DashAfterimage* dashAfterimage_ = nullptr;
-	int dashAfterimageTimer_ = 0;
-
-	// ダッシュ終了後の減速
-	int dashEndTimer_ = 0;
-	static constexpr int kDashEndFrame = 10;
-
-	ParticleManager* chargeParticleManager_ = nullptr;
-
-	// 戦闘パラメータ
-	int contactDamage_ = 4;
-	int playerAttackDamage_ = 1;
-
 	float swordOffsetX_ = 1.3f;
 
-	float secondJumpFallRate_ = 0.98f;
-
-	// 衝突・ジャンプ補正
-	float collisionBlank_ = 0.04f;
-	float wallFallRate_ = 0.9f;
-	float secondJumpPowerRate_ = 1.0f;
-
-	// 剣の攻撃判定
 	float swordHitboxLength_ = 1.0f;
 	float swordHitboxWidth_ = 0.3f;
 	float swordHitboxHeight_ = 0.8f;
 	float swordHitboxDepth_ = 0.15f;
 	float swordHitboxCenterRate_ = 0.25f;
+
+	// --------------------------------------------------------
+	// 22. HP・ダメージ
+	// --------------------------------------------------------
+	int hp_ = 20;
+	int maxHp_ = 20;
+
+	int damageCoolTime_ = 0;
+	int damageCoolTimeFrame_ = 60;
+
+	int contactDamage_ = 4;
+	int playerAttackDamage_ = 1;
+
+	// --------------------------------------------------------
+	// 23. 操作・状態管理
+	// --------------------------------------------------------
+	bool isControllable_ = true;
+
+	bool requestMoveLeft_ = false;
+	bool requestMoveRight_ = false;
+	bool requestJump_ = false;
+	bool requestAttack_ = false;
+
+	std::unique_ptr<PlayerState> state_;
+
+	// --------------------------------------------------------
+	// 24. HP監視
+	// --------------------------------------------------------
+	std::vector<PlayerHpObserver*> observers_;
 };

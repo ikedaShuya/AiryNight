@@ -183,6 +183,30 @@
     <ClCompile Include="ShockwaveEffect.cpp">
       <Filter>ソース ファイル</Filter>
     </ClCompile>
+    <ClCompile Include="PlayerAttack.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerCollision.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerDebugGui.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerMovement.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerPosition.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerTransform.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerInput.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
+    <ClCompile Include="PlayerState.cpp">
+      <Filter>ソース ファイル\04_Character</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <FxCompile Include="Resources\shaders\SpritePS.hlsl">

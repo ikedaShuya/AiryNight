@@ -27,12 +27,6 @@ public:
 	void Execute(Player& player) override;
 };
 
-// 攻撃コマンド
-class AttackCommand : public PlayerCommand {
-public:
-	void Execute(Player& player) override;
-};
-
 // ダッシュコマンド
 class DashCommand : public PlayerCommand {
 public:

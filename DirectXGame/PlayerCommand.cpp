@@ -10,8 +10,5 @@ void MoveRightCommand::Execute(Player& player) { player.RequestMoveRight(); }
 // ジャンプ
 void JumpCommand::Execute(Player& player) { player.RequestJump(); }
 
-// 攻撃
-void AttackCommand::Execute(Player& player) { player.RequestAttack(); }
-
 // ダッシュ
 void DashCommand::Execute(Player& player) { player.RequestDash(); }
