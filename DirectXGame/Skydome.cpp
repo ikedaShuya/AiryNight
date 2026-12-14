@@ -4,13 +4,14 @@
 using namespace KamataEngine;
 
 void SkyDome::Initialize(Model* model, Camera* camera) {
-
 	// NULLポインタチェック
 	assert(model);
 	assert(camera);
 
 	model_ = model;
 	camera_ = camera;
+
+	// ワールド変換初期化
 	worldTransform_.Initialize();
 	worldTransform_.scale_ = {1.0f, 1.0f, 1.0f};
 }

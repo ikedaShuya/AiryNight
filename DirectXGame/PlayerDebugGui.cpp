@@ -139,10 +139,6 @@ bool Player::DrawDebugGui() {
 
 	DrawInt("Current HP", "##CurrentHP", &hp_, 0, maxHp_, 20);
 
-	if (hp_ > maxHp_) {
-		hp_ = maxHp_;
-	}
-
 	ImGui::Spacing();
 
 	if (ImGui::Button("Recover HP", ImVec2(120, 25))) {

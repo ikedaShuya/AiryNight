@@ -71,7 +71,6 @@ public:
 	// 4. 当たり判定
 	// --------------------------------------------------------
 	AABB GetAABB() const override;
-	AABB GetAttackAABB() const;
 	AABB GetSwordAABB() const;
 
 	void OnCollision(const Enemy* enemy);
@@ -195,8 +194,8 @@ private:
 	float limitRunSpeed_ = 0.22f;
 
 	// 空中移動
-	static inline const float kAirAcceleration = 0.035f;
-	static inline const float kAirAttenuation = 0.04f;
+	static constexpr float kAirAcceleration = 0.035f;
+	static constexpr float kAirAttenuation = 0.04f;
 
 	// 重力
 	float gravityAcceleration_ = 0.040f;
@@ -229,9 +228,9 @@ private:
 	// --------------------------------------------------------
 	// 16. 壁滑り・壁ジャンプ
 	// --------------------------------------------------------
-	static inline const float kWallSlideSpeed = 0.12f;
-	static inline const float kWallJumpSpeed = 0.30f;
-	static inline const float kWallJumpPower = 0.55f;
+	static constexpr float kWallSlideSpeed = 0.12f;
+	static constexpr float kWallJumpSpeed = 0.30f;
+	static constexpr float kWallJumpPower = 0.55f;
 
 	static constexpr int kWallJumpLockFrame = 8;
 
@@ -264,7 +263,7 @@ private:
 
 	static constexpr int kDashFrame = 14;
 	static constexpr int kDashCoolTime = 35;
-	static inline const float kDashSpeed = 0.38f;
+	static constexpr float kDashSpeed = 0.38f;
 
 	int dashEndTimer_ = 0;
 	static constexpr int kDashEndFrame = 10;
@@ -314,8 +313,6 @@ private:
 	// --------------------------------------------------------
 	KamataEngine::WorldTransform swordWorldTransform_;
 
-	KamataEngine::Vector3 swordStartRotation_{};
-	KamataEngine::Vector3 swordStartTranslation_{};
 	KamataEngine::Vector3 swordScale_{};
 
 	float swordOffsetX_ = 1.3f;

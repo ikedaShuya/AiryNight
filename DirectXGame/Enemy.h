@@ -1,13 +1,19 @@
 #pragma once
+
 #include "Character.h"
 #include "EnemyMovementStrategy.h"
 #include "EnemyState.h"
 #include "KamataEngine.h"
 #include "Math.h"
+
 #include <memory>
 
 class Player;
 class MapChipField;
+
+// ============================
+// 敵の共通パラメータ
+// ============================
 
 struct EnemyParameters {
 	// 移動
@@ -50,12 +56,15 @@ struct EnemyParameters {
 /// 敵
 /// </summary>
 class Enemy : public Character {
-
 public:
 	/// <summary>
 	/// 初期化
 	/// </summary>
 	void Initialize(KamataEngine::Model* model, KamataEngine::Camera* camera, const KamataEngine::Vector3& position);
+
+	// ============================
+	// 設定・取得
+	// ============================
 
 	// マップチップフィールドを設定
 	void SetMapChipField(MapChipField* mapChipField) { mapChipField_ = mapChipField; }
@@ -75,6 +84,12 @@ public:
 		return velocity_.x;
 	}
 
+	// 歩行速度を取得
+	float GetWalkSpeed() const { return GetParameters().walkSpeed; }
+
+	// 進行方向を反転
+	void ReverseVelocityX() { velocity_.x *= -1.0f; }
+
 	// 壁にぶつかったときの移動処理
 	void OnMovementWallHit() {
 		if (movementStrategy_) {
@@ -84,20 +99,20 @@ public:
 		}
 	}
 
-	// 歩行速度を取得
-	float GetWalkSpeed() const { return GetParameters().walkSpeed; }
+	// 敵の共通パラメータ
+	static EnemyParameters& GetParameters() {
+		static EnemyParameters parameters;
+		return parameters;
+	}
 
-	// 進行方向を反転
-	void ReverseVelocityX() { velocity_.x *= -1.0f; }
+	void SetMaxHp(int maxHp) { hp_ = maxHp; }
 
-	/// <summary>
-	/// 更新
-	/// </summary>
+	// ============================
+	// 更新・描画
+	// ============================
+
 	void Update(const Player* player);
 
-	/// <summary>
-	/// 描画
-	/// </summary>
 	void Draw() override;
 
 	KamataEngine::Vector3 GetWorldPosition() const override;
@@ -112,59 +127,25 @@ public:
 	// デスフラグのgetter
 	bool IsDead() const { return isDead_; }
 
-	// 移動状態の処理
+	// ============================
+	// 状態更新
+	// ============================
+
 	bool UpdateMovingState(const Player* player);
-
-	// 待機状態の処理
 	bool UpdateWaitingState();
-
-	// 落下状態の処理
 	bool UpdateFallingState();
-
-	// 死亡状態の処理
 	bool UpdateDeadState();
 
-	// 敵の共通パラメータ
-	static EnemyParameters& GetParameters() {
-		static EnemyParameters parameters;
-		return parameters;
-	}
-
-	void SetMaxHp(int maxHp) { hp_ = maxHp; }
-
 private:
+	// ============================
+	// 内部処理
+	// ============================
+
 	// 敵の剣との当たり判定
 	void CheckHitByPlayerSword(const Player* player);
 
 	// 状態変更
 	void ChangeState(std::unique_ptr<EnemyState> newState);
-
-	// ワールド変換データ
-	KamataEngine::WorldTransform worldTransform_;
-
-	// モデル
-	KamataEngine::Model* model_ = nullptr;
-
-	// カメラ
-	KamataEngine::Camera* camera_ = nullptr;
-
-	// マップチップフィールド
-	MapChipField* mapChipField_ = nullptr;
-
-	// 速度
-	KamataEngine::Vector3 velocity_ = {};
-
-	// 最初の角度[度]
-	static inline const float kWalkMotionAngleStart = 0.0f;
-
-	// 最後の角度[度]
-	static inline const float kWalkMotionAngleEnd = 30.0f;
-
-	// アニメーションの周期となる時間[秒]
-	static inline const float kWalkMotionTime = 1.0f;
-
-	// 経過時間
-	float walkTimer_ = 0.0f;
 
 	// 左右の壁との当たり判定
 	void CheckMapCollisionX(float& moveX);
@@ -172,31 +153,37 @@ private:
 	// 進行方向の先に床があるか確認
 	bool HasFloorAhead(float moveX);
 
-	// 落下中かどうか
-	bool isFalling_ = false;
+	// ============================
+	// メンバ変数
+	// ============================
 
-	// 落下速度
+	// ワールド・モデル・カメラ
+	KamataEngine::WorldTransform worldTransform_;
+	KamataEngine::Model* model_ = nullptr;
+	KamataEngine::Camera* camera_ = nullptr;
+	MapChipField* mapChipField_ = nullptr;
+
+	// 移動
+	KamataEngine::Vector3 velocity_ = {};
+
+	// 歩行アニメーション
+	static inline const float kWalkMotionAngleStart = 0.0f;
+	static inline const float kWalkMotionAngleEnd = 30.0f;
+	static inline const float kWalkMotionTime = 1.0f;
+	float walkTimer_ = 0.0f;
+
+	// 落下
+	bool isFalling_ = false;
 	float fallSpeed_ = 0.0f;
 
-	// ===== ダメージ関連 =====
-
-	// HP
+	// HP・ダメージ
 	int hp_ = 3;
-
-	// デスフラグ
 	bool isDead_ = false;
-
-	// 無敵時間
 	int invincibleTimer_ = 0;
-
-	// ノックバック速度
 	KamataEngine::Vector3 knockbackVelocity_{0, 0, 0};
 
-	// 現在の状態
+	// AI・状態管理
 	std::unique_ptr<EnemyState> state_;
-
-	// 移動戦略
 	std::unique_ptr<EnemyMovementStrategy> movementStrategy_;
-
 	float stateTimer_ = 0.0f;
 };

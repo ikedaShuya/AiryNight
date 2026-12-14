@@ -2,7 +2,6 @@
 #include "Player.h"
 #include "PlayerHpObserver.h"
 #include <algorithm>
-#include <cmath>
 
 using namespace KamataEngine;
 
@@ -28,9 +27,6 @@ void Player::ProcessAttack() {
 		attackStartedInAir_ = !onGround_;
 
 		hitEnemies_.clear();
-
-		swordStartRotation_ = swordWorldTransform_.rotation_;
-		swordStartTranslation_ = swordWorldTransform_.translation_;
 	}
 
 	// 通常攻撃開始
@@ -48,13 +44,6 @@ void Player::ProcessAttack() {
 		attackStartedInAir_ = !onGround_;
 
 		hitEnemies_.clear();
-
-		attackStartedInAir_ = !onGround_;
-
-		hitEnemies_.clear();
-
-		swordStartRotation_ = swordWorldTransform_.rotation_;
-		swordStartTranslation_ = swordWorldTransform_.translation_;
 	}
 
 	if (!isAttacking_) {

@@ -32,10 +32,13 @@ void Goal::Draw(Model* model, const Camera& camera) {
 }
 
 bool Goal::IsPlayerInGoalRange(const Vector3& playerPosition) const {
-	float distanceX = playerPosition.x - position_.x;
-	float distanceY = playerPosition.y - position_.y;
+	const float distanceX = playerPosition.x - position_.x;
+	const float distanceY = playerPosition.y - position_.y;
 
-	return distanceX > -rangeWidth_ && distanceX < rangeWidth_ && distanceY > -rangeDown_ && distanceY < rangeUp_;
+	const bool isInsideX = distanceX > -rangeWidth_ && distanceX < rangeWidth_;
+	const bool isInsideY = distanceY > -rangeDown_ && distanceY < rangeUp_;
+
+	return isInsideX && isInsideY;
 }
 
 // ポールのサイズ変更
@@ -86,18 +89,22 @@ void Goal::SetFlagOffsetY(float value) {
 }
 
 void Goal::ResetParameters() {
+	// ポールのサイズ
 	poleWidth_ = 0.15f;
 	poleHeight_ = 4.0f;
 	poleDepth_ = 0.15f;
 
+	// 旗のサイズ
 	flagWidth_ = 0.8f;
 	flagHeight_ = 0.5f;
 	flagDepth_ = 0.1f;
 
+	// ゴール判定範囲
 	rangeWidth_ = 1.0f;
 	rangeUp_ = 3.0f;
 	rangeDown_ = 1.0f;
 
+	// 位置調整
 	poleOffsetY_ = 1.0f;
 	flagOffsetX_ = 0.4f;
 	flagOffsetY_ = 2.8f;

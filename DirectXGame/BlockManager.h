@@ -11,7 +11,6 @@ public:
 	void Generate(MapChipField* mapChipField);
 	void Update();
 	void Draw(const KamataEngine::Camera& camera);
-	~BlockManager() = default;
 
 private:
 	KamataEngine::Model* model_ = nullptr;

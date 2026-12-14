@@ -1,8 +1,7 @@
 #include "Player.h"
-#include "PlayerState.h"
 #include "PlayerHpObserver.h"
+#include "PlayerState.h"
 
-#include <algorithm>
 #include <cassert>
 #include <memory>
 #include <numbers>
@@ -14,7 +13,8 @@ using namespace KamataEngine;
 // 初期化・更新・描画
 // ============================================================
 
-void Player::Initialize(Model* model, Model* swordModel, Camera* camera, const Vector3& position) { // NULLポインタチェック
+// 初期化
+void Player::Initialize(Model* model, Model* swordModel, Camera* camera, const Vector3& position) {
 	assert(model);
 	assert(swordModel);
 	assert(camera);

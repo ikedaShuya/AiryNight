@@ -159,12 +159,15 @@
     <ClCompile Include="ClearScene.cpp" />
     <ClCompile Include="ClearSceneEffect.cpp" />
     <ClCompile Include="ClearSceneLayout.cpp" />
+    <ClCompile Include="ClearSceneSprites.cpp" />
     <ClCompile Include="CollisionManager.cpp" />
     <ClCompile Include="DashAfterimage.cpp" />
     <ClCompile Include="Enemy.cpp" />
     <ClCompile Include="CameraController.cpp" />
     <ClCompile Include="EnemyManager.cpp" />
+    <ClCompile Include="EnemyManagerDebug.cpp" />
     <ClCompile Include="EnemyMovementStrategy.cpp" />
+    <ClCompile Include="EnemyState.cpp" />
     <ClCompile Include="Fade.cpp" />
     <ClCompile Include="FadeState.cpp" />
     <ClCompile Include="GameClearEffect.cpp" />
@@ -177,6 +180,10 @@
     <ClCompile Include="main.cpp" />
     <ClCompile Include="MapChipField.cpp" />
     <ClCompile Include="MapEditorController.cpp" />
+    <ClCompile Include="MapEditorControllerControls.cpp" />
+    <ClCompile Include="MapEditorControllerDebug.cpp" />
+    <ClCompile Include="MapEditorControllerDebugEffects.cpp" />
+    <ClCompile Include="MapEditorControllerDraw.cpp" />
     <ClCompile Include="Math.cpp" />
     <ClCompile Include="Particle.cpp" />
     <ClCompile Include="ParticleManager.cpp" />
@@ -186,6 +193,7 @@
     <ClCompile Include="PlayerCommand.cpp" />
     <ClCompile Include="PlayerDebugGui.cpp" />
     <ClCompile Include="PlayerInput.cpp" />
+    <ClCompile Include="PlayerMapCollision.cpp" />
     <ClCompile Include="PlayerMovement.cpp" />
     <ClCompile Include="PlayerPosition.cpp" />
     <ClCompile Include="PlayerState.cpp" />
@@ -196,6 +204,7 @@
     <ClCompile Include="SkyDome.cpp" />
     <ClCompile Include="SpeedBoostMovementDecorator.cpp" />
     <ClCompile Include="StageDataLoader.cpp" />
+    <ClCompile Include="StageDataLoaderObjects.cpp" />
     <ClCompile Include="StageMapLoader.cpp" />
     <ClCompile Include="StagePlacementDataSaver.cpp" />
     <ClCompile Include="TitleScene.cpp" />

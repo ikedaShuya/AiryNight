@@ -1,36 +1,36 @@
 #pragma once
-#include "MapEditor.h"
-#include "StagePlacementData.h"
-#include "CameraController.h"
-#include "KamataEngine.h"
-#include "Player.h"
 
-#include "Enemy.h"
-#include "MapChipField.h"
-#include "SkyDome.h"
-#include "GameOverEffect.h"
+#include "BlockManager.h"
+#include "CameraController.h"
+#include "CollisionManager.h"
+#include "DashAfterimage.h"
+#include "EnemyManager.h"
 #include "GameClearEffect.h"
+#include "GameOverEffect.h"
+#include "GameSceneState.h"
 #include "GameStartEffect.h"
-#include "HpBar.h"
 #include "Goal.h"
+#include "HpBar.h"
+#include "KamataEngine.h"
+#include "ParticleManager.h"
+#include "Player.h"
+#include "Scene.h"
+#include "ShockwaveEffect.h"
 #include "StageDataLoader.h"
 #include "StageMapLoader.h"
+#include "StagePlacementData.h"
 #include "StagePlacementDataSaver.h"
-#include "BlockManager.h"
-#include "EnemyManager.h"
-#include "CollisionManager.h"
 
 #ifdef USE_IMGUI
+#include "MapEditor.h"
 #include "MapEditorController.h"
 #endif
 
-#include "Scene.h"
-#include "ParticleManager.h"
-
-#include "GameSceneState.h"
-#include "DashAfterimage.h"
-#include "ShockwaveEffect.h"
 #include <memory>
+
+class Effect;
+class MapChipField;
+class SkyDome;
 
 enum class GameResult { None, Clear, GameOver };
 
@@ -39,41 +39,29 @@ enum class GameResult { None, Clear, GameOver };
 /// </summary>
 class GameScene : public Scene {
 public:
-	// 初期化
+	// 初期化・更新・描画
 	void Initialize(int stageNumber = 1);
-
-	// 更新
 	void OnUpdate() override;
-
-	// 描画
 	void OnDraw() override;
-
 	~GameScene() override;
 
-	// デスフラグのgetter
+	// シーンの状態取得
 	bool IsFinished() const override { return finished_; }
-
 	GameResult GetResult() const { return result_; }
 
+	// ゲームプレイ情報取得
 	int GetPlayTimer() const { return playTimer_; }
-
-	// 敵の撃破数を取得
 	int GetDefeatedEnemyCount() const { return defeatedEnemyCount_; }
-
-	// ステージの敵総数を取得
 	int GetTotalEnemyCount() const { return static_cast<int>(stagePlacementData_.GetEnemyPositions().size()); }
-
-	// 残りHPを取得
 	int GetPlayerHp() const { return player_->GetHp(); }
 
-	// 各ゲームシーン状態から呼び出す処理
+	// ゲームシーン状態から呼び出す処理
 	void UpdateStartState();
 	void UpdatePlayingState();
 	void UpdateGameOverState();
 	void UpdateClearState();
 
 private:
-
 	// ============================
 	// 内部処理
 	// ============================
@@ -81,118 +69,115 @@ private:
 	// 状態変更
 	void ChangeState(std::unique_ptr<GameSceneState> newState);
 
-	// ブロック生成
+	// ゲーム初期化
+	void RestartGame();
+	void LoadStageData();
+	void InitializeResources();
+	void InitializeEffects();
+	void InitializePlayer();
+	void InitializeEnemies();
+	void InitializeCameraController();
+	void InitializeHpBar();
+	void InitializePresentation();
+
+	// オブジェクト生成・更新
 	void GenerateBlocks();
-
-	// 敵生成
 	void GenerateEnemies();
+	void UpdateGameObjects();
+	void UpdateGate();
+	void UpdateDefeatedEnemyCount();
 
-	// 終了フラグ
+	// ゲート配置
+	bool ApplyGatePlacement();
+
+	// 衝突・ゲーム進行
+	void HandleCollisions();
+	bool CheckGameEnd();
+	bool UpdateHitStop();
+
+	// 演出・状態更新
+	void UpdateEffects();
+	void UpdateSceneState();
+	void ResetEffects();
+	void ResetGameResult();
+
+	// 描画
+	void DrawWorld();
+	void DrawEffects();
+	void DrawUI();
+
+	// デバッグ
+	void OutputStageDebugInfo();
+
+	// ============================
+	// メンバ変数
+	// ============================
+
+	// シーン・ステージ管理
 	bool finished_ = false;
+	int stageNumber_ = 1;
+	GameResult result_ = GameResult::None;
 
-#ifdef USE_IMGUI
-
-	// マップエディタ
-	MapEditor mapEditor_;
-
-	MapEditorController mapEditorController_;
-
-#endif
-
-	// ステージの配置データ
+	// ステージデータ
 	StagePlacementData stagePlacementData_;
-
 	StagePlacementDataSaver stagePlacementDataSaver_;
 	StageDataLoader stageDataLoader_;
 	StageMapLoader stageMapLoader_;
 
+#ifdef USE_IMGUI
+	// マップエディタ
+	MapEditor mapEditor_;
+	MapEditorController mapEditorController_;
+	bool settingsChanged_ = false;
+#endif
+
+	// ゲームオブジェクト
 	Goal goal_;
-
 	BlockManager blockManager_;
-
 	EnemyManager enemyManager_;
-
 	CollisionManager collisionManager_;
 
-	// パーティクル管理
+	// プレイヤー
+	std::unique_ptr<Player> player_;
+	KamataEngine::Model* modelPlayer_ = nullptr;
+	KamataEngine::Model* swordModel_ = nullptr;
+
+	// マップ・ブロック
+	std::unique_ptr<MapChipField> mapChipField_;
+	KamataEngine::Model* modelBlock_ = nullptr;
+
+	// カメラ・背景
+	KamataEngine::Camera camera_;
+	std::unique_ptr<CameraController> CController_;
+	std::unique_ptr<SkyDome> skyDome_;
+	KamataEngine::Model* modelSkyDome_ = nullptr;
+
+	// パーティクル・エフェクト用リソース
 	ParticleManager particleManager_;
 	ParticleManager deathParticleManager_;
 	ParticleManager chargeParticleManager_;
 	DashAfterimage dashAfterimage_;
-
-	// カメラ
-	KamataEngine::Camera camera_;
-
-	// ブロックモデルデータ
-	KamataEngine::Model* modelBlock_ = nullptr;	
-
 	KamataEngine::Model* modelParticle_ = nullptr;
 
-	// マップチップフィールド
-	std::unique_ptr<MapChipField> mapChipField_;
-
-	// 自キャラ
-	std::unique_ptr<Player> player_;
-
-	// 3Dモデルデータ
-	KamataEngine::Model* modelPlayer_ = nullptr;
-
-	std::unique_ptr<CameraController> CController_;
-
-	KamataEngine::Model* swordModel_ = nullptr;
-
-	std::unique_ptr<SkyDome> skyDome_;
-
-	// 3Dモデル
-	KamataEngine::Model* modelSkyDome_ = nullptr;
-
-	// 現在のステージ番号
-	int stageNumber_ = 1;
-
-	GameResult result_ = GameResult::None;
-
-	// 門の開閉状態
-	bool gateOpened_ = false;
-
-	// ゲームオーバー演出
-	GameOverEffect gameOverEffect_;
-
-	// ゲームクリア演出
+	// 演出
+	GameStartEffect gameStartEffect_;
 	GameClearEffect gameClearEffect_;
-
-	// ゲーム開始演出
-	GameStartEffect gameStartEffect_;	
-
-	// エフェクトを基底クラスのポインタで管理
-	Effect* effects_[3] = {};
-
-	// HPバー関連の処理
-	HpBar hpBar_;
-
-	// ゲームプレイ時間
-	int playTimer_ = 0;
-
-	// 敵の撃破数
-	int defeatedEnemyCount_ = 0;
-
-	KamataEngine::Sprite* controlsSprite_ = nullptr;
-
-	// 現在のゲームシーンの状態
-	std::unique_ptr<GameSceneState> state_;
-
-	// 次に切り替える状態
-	std::unique_ptr<GameSceneState> nextState_;
-
-	// ヒットストップ残りフレーム
-	int hitStopTimer_ = 0;
-
-	// 強攻撃の衝撃波
+	GameOverEffect gameOverEffect_;
 	ShockwaveEffect shockwaveEffect_;
+	Effect* effects_[3] = {};
 	KamataEngine::Model* modelShockwave_ = nullptr;
 
-	// エディターでゲーム内容が変更されたか
-	bool settingsChanged_ = false;
+	// UI
+	HpBar hpBar_;
+	KamataEngine::Sprite* controlsSprite_ = nullptr;
 
-	// ゲームを最初からやり直す
-	void RestartGame();
+	// ゲーム進行情報
+	int playTimer_ = 0;
+	int defeatedEnemyCount_ = 0;
+	int hitStopTimer_ = 0;
+	bool gateOpened_ = false;
+
+	// ゲームシーン状態
+	std::unique_ptr<GameSceneState> state_;
+	std::unique_ptr<GameSceneState> nextState_;
 };

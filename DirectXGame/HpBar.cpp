@@ -3,15 +3,19 @@
 using namespace KamataEngine;
 
 void HpBar::Initialize() {
+	// テクスチャ読み込み
 	backgroundTexture_ = TextureManager::Load("hp_bar_bg.png");
 	foregroundTexture_ = TextureManager::Load("hp_bar_fg.png");
 
+	// スプライト生成
 	background_.reset(Sprite::Create(backgroundTexture_, position_));
 	foreground_.reset(Sprite::Create(foregroundTexture_, position_));
 
+	// 左上基準に設定
 	background_->SetAnchorPoint({0.0f, 0.0f});
 	foreground_->SetAnchorPoint({0.0f, 0.0f});
 
+	// サイズ設定
 	background_->SetSize(size_);
 	foreground_->SetSize(size_);
 }
@@ -25,8 +29,7 @@ void HpBar::Update(int hp, int maxHp) {
 
 	if (hpRate < 0.0f) {
 		hpRate = 0.0f;
-	}
-	if (hpRate > 1.0f) {
+	} else if (hpRate > 1.0f) {
 		hpRate = 1.0f;
 	}
 

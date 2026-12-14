@@ -40,13 +40,30 @@ public:
 		float rotationSpeed = 1.0f;
 	};
 
-	AttackParticleSettings attackSettings_;
-	DeathParticleSettings deathSettings_;
-
 	AttackParticleSettings& GetAttackSettings() { return attackSettings_; }
 	DeathParticleSettings& GetDeathSettings() { return deathSettings_; }
 
+	const AttackParticleSettings& GetAttackSettings() const { return attackSettings_; }
+
+	const DeathParticleSettings& GetDeathSettings() const { return deathSettings_; }
+
 private:
+
+	AttackParticleSettings attackSettings_;
+	DeathParticleSettings deathSettings_;
+
 	// キャラクター同士の当たり判定
 	bool IsCharacterCollision(const Character& characterA, const Character& characterB);
+
+	// 攻撃エフェクト生成
+	void CreateAttackEffects(ParticleManager* particleManager, const KamataEngine::Vector3& position, bool isCharged);
+
+	// 敵撃破エフェクト生成
+	void CreateDeathEffects(ParticleManager* particleManager, const KamataEngine::Vector3& position);
+
+	// キャラクター同士の衝突処理
+	void CheckCharacterCollisions(Player* player, const std::list<std::unique_ptr<Enemy>>& enemies);
+
+	// 剣と敵の攻撃判定
+	bool CheckAttackCollisions(Player* player, const std::list<std::unique_ptr<Enemy>>& enemies, ParticleManager* particleManager, ParticleManager* deathParticleManager);
 };

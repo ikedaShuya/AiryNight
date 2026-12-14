@@ -14,7 +14,6 @@ public:
 	void Draw();
 	int RemoveDeadEnemies();
 	const std::list<std::unique_ptr<Enemy>>& GetEnemies() const { return enemies_; }
-	~EnemyManager();
 
 	// 敵のパラメータ調整画面
 	void DrawDebugGui();

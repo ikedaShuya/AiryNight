@@ -20,7 +20,7 @@ void Player::UpdateTransform() {
 
 		turnTimer_ = std::max(turnTimer_ - (1.0f / 60.0f), 0.0f);
 
-		float destinationRotationYTable[] = {std::numbers::pi_v<float> / 2.0f, std::numbers::pi_v<float> * 3.0f / 2.0f};
+		static constexpr float destinationRotationYTable[] = {std::numbers::pi_v<float> / 2.0f, std::numbers::pi_v<float> * 3.0f / 2.0f};
 
 		float destinationRotationY = destinationRotationYTable[static_cast<uint32_t>(lrDirection_)];
 

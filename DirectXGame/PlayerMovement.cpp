@@ -77,9 +77,7 @@ void Player::UpdateMovement() {
 
 void Player::InputMove() {
 
-	if (!onGround_) {
-		ApplyGravity();
-	}
+	ApplyGravity();
 	InputHorizontal();
 }
 
@@ -241,11 +239,8 @@ void Player::ProcessDash() {
 
 	if (dashTimer_ > 0) {
 
-		if (lrDirection_ == LRDirection::kRight) {
-			velocity_.x = kDashSpeed;
-		} else {
-			velocity_.x = -kDashSpeed;
-		}
+		float direction = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
+		velocity_.x = kDashSpeed * direction;
 
 		return;
 	}
@@ -253,12 +248,9 @@ void Player::ProcessDash() {
 	if (dashEndTimer_ > 0) {
 
 		float rate = static_cast<float>(dashEndTimer_) / kDashEndFrame;
+		float direction = (lrDirection_ == LRDirection::kRight) ? 1.0f : -1.0f;
 
-		if (lrDirection_ == LRDirection::kRight) {
-			velocity_.x = kDashSpeed * rate;
-		} else {
-			velocity_.x = -kDashSpeed * rate;
-		}
+		velocity_.x = kDashSpeed * rate * direction;
 
 		dashEndTimer_--;
 	}

@@ -2,6 +2,7 @@
 
 #include "FadeState.h"
 #include "KamataEngine.h"
+
 #include <memory>
 
 class Fade {
@@ -21,21 +22,26 @@ public:
 	bool AdvanceFadeIn();
 
 private:
+	// 星の数
 	static const int kStarCount = 12;
 
+	// スプライト
 	std::unique_ptr<KamataEngine::Sprite> sprite_;
 	std::unique_ptr<KamataEngine::Sprite> stars_[kStarCount];
 
+	// 星の初期位置
 	float starStartX_[kStarCount] = {};
 	float starStartY_[kStarCount] = {};
 
-	// 現在のフェード状態
+	// フェード状態
 	std::unique_ptr<FadeState> state_;
 
+	// フェード進行
 	float alpha_ = 0.0f;
 	float progress_ = 0.0f;
 	float speed_ = 0.035f;
 
+	// フェード完了状態
 	bool fadeOutFinished_ = false;
 	bool fadeInFinished_ = true;
 };

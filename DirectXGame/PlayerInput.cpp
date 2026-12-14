@@ -13,27 +13,30 @@ using namespace KamataEngine;
 
 void Player::UpdateInput() {
 
-	// コマンドを生成
+	// 入力取得
+	Input* input = Input::GetInstance();
+
+	// コマンド生成
 	MoveLeftCommand moveLeftCommand;
 	MoveRightCommand moveRightCommand;
 	JumpCommand jumpCommand;
 	DashCommand dashCommand;
 
 	// キー入力に応じてコマンドを実行
-	if (Input::GetInstance()->PushKey(DIK_A)) {
+	if (input->PushKey(DIK_A)) {
 		moveLeftCommand.Execute(*this);
 	}
 
-	if (Input::GetInstance()->PushKey(DIK_D)) {
+	if (input->PushKey(DIK_D)) {
 		moveRightCommand.Execute(*this);
 	}
 
-	if (Input::GetInstance()->TriggerKey(DIK_SPACE)) {
+	if (input->TriggerKey(DIK_SPACE)) {
 		jumpCommand.Execute(*this);
 	}
 
 	// Jキーの長押し・離した瞬間を判定
-	bool isJPressed = Input::GetInstance()->PushKey(DIK_J);
+	bool isJPressed = input->PushKey(DIK_J);
 
 	if (isJPressed && !wasJPressed_) {
 
@@ -149,7 +152,7 @@ void Player::UpdateInput() {
 	wasJPressed_ = isJPressed;
 
 	// ダッシュ
-	if (Input::GetInstance()->TriggerKey(DIK_LSHIFT)) {
+	if (input->TriggerKey(DIK_LSHIFT)) {
 		dashCommand.Execute(*this);
 	}
 }

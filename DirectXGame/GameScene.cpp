@@ -1,5 +1,10 @@
 #include "GameScene.h"
+#include "Effect.h"
+#include "MapChipField.h"
+#include "SkyDome.h"
+
 #include "Math.h"
+
 #include <string>
 
 #ifdef USE_IMGUI
@@ -27,11 +32,9 @@ void GameScene::UpdateStartState() {
 
 	skyDome_->Update();
 
-	defeatedEnemyCount_ += enemyManager_.RemoveDeadEnemies();
+	UpdateDefeatedEnemyCount();
 
-	CController_->Update();
-	blockManager_.Update();
-	player_->Update();
+	UpdateGameObjects();
 
 	// 演出が終わったら操作を許可してプレイ状態へ
 	if (gameStartEffect_.IsFinished()) {
@@ -44,12 +47,44 @@ void GameScene::UpdateStartState() {
 // ゲームプレイ中の処理
 void GameScene::UpdatePlayingState() {
 
+	// ゲーム終了判定
+	if (CheckGameEnd()) {
+		return;
+	}
+
+	playTimer_++;
+
+	skyDome_->Update();
+
+	UpdateDefeatedEnemyCount();
+
+	// 門の状態を更新
+	UpdateGate();
+
+	UpdateGameObjects();
+
+	enemyManager_.Update(player_.get());
+
+	// 当たり判定と衝突演出
+	HandleCollisions();
+}
+
+// カメラ・ブロック・プレイヤーを更新
+void GameScene::UpdateGameObjects() {
+	CController_->Update();
+	blockManager_.Update();
+	player_->Update();
+}
+
+// ゲーム終了判定
+bool GameScene::CheckGameEnd() {
+
 	// プレイヤー死亡判定
 	if (player_->GetHp() <= 0) {
 		gameOverEffect_.Start(camera_);
 		player_->SetControllable(false);
 		ChangeState(std::make_unique<GameSceneGameOverState>());
-		return;
+		return true;
 	}
 
 	// ゴール判定
@@ -59,39 +94,15 @@ void GameScene::UpdatePlayingState() {
 		gameClearEffect_.Start();
 		player_->SetControllable(false);
 		ChangeState(std::make_unique<GameSceneClearState>());
-		return;
+		return true;
 	}
 
-	playTimer_++;
+	return false;
+}
 
-	skyDome_->Update();
+// 当たり判定と衝突演出
+void GameScene::HandleCollisions() {
 
-	defeatedEnemyCount_ += enemyManager_.RemoveDeadEnemies();
-
-	// 門番を倒したら門を開く
-	if (!gateOpened_ && enemyManager_.IsGateEnemyDefeated()) {
-
-		for (const auto& object : stagePlacementData_.GetObjects()) {
-			if (object.type == StageObjectType::Gate) {
-				mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlank);
-				mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlank);
-			}
-		}
-
-		// ブロックの表示を更新
-		blockManager_.Generate(mapChipField_.get());
-
-		gateOpened_ = true;
-	}
-
-	CController_->Update();
-	blockManager_.Update();
-
-	player_->Update();
-
-	enemyManager_.Update(player_.get());
-
-	// 全ての当たり判定を行う
 	if (collisionManager_.CheckAllCollisions(player_.get(), enemyManager_.GetEnemies(), &particleManager_, &deathParticleManager_)) {
 
 		// ヒットストップ
@@ -125,37 +136,76 @@ void GameScene::UpdateClearState() {
 
 // 状態変更
 void GameScene::ChangeState(std::unique_ptr<GameSceneState> newState) {
+
+	// 初回は現在の状態に設定
 	if (!state_) {
 		state_ = std::move(newState);
-	} else {
-		nextState_ = std::move(newState);
+		return;
 	}
+
+	// それ以外は次の状態として予約
+	nextState_ = std::move(newState);
 }
 
 void GameScene::Initialize(int stageNumber) {
 
 	hitStopTimer_ = 0;
 
+	// ゲームの記録をリセット
+	ResetGameResult();
+
 	stageNumber_ = stageNumber;
 
-	// Stage1以外は門を開放済みにする
-	gateOpened_ = (stageNumber_ != 1);
-
-	// カメラの初期化
+	// カメラとゲームリソースの初期化
 	camera_.Initialize();
+	InitializeResources();
 
-	// ブロックモデルデータの生成
+	// ステージデータの読み込み
+	LoadStageData();
+
+	// ステージ情報を出力
+	OutputStageDebugInfo();
+
+	// ゴールを初期化
+	goal_.Initialize(mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetFlagX(), stagePlacementData_.GetFlagY()));
+
+	GenerateBlocks();
+
+	// プレイヤーの初期化
+	InitializePlayer();
+
+	// 敵の初期化
+	InitializeEnemies();
+
+	// カメラコントローラの初期化
+	InitializeCameraController();
+
+	// HPバーの初期化
+	InitializeHpBar();
+
+	// 背景と操作説明の初期化
+	InitializePresentation();
+
+	// エフェクトの初期化
+	InitializeEffects();
+
+	// ゲーム開始状態にする
+	ChangeState(std::make_unique<GameSceneStartState>());
+}
+
+// モデルと各管理クラスを初期化
+void GameScene::InitializeResources() {
+
+	// モデルデータの生成
 	modelBlock_ = Model::CreateFromOBJ("cube", true);
+	modelShockwave_ = Model::CreateFromOBJ("shockwave", true);
+	modelParticle_ = Model::CreateFromOBJ("plane", true);
+
+	// ブロックの初期化
 	blockManager_.Initialize(modelBlock_);
 
-	// 強攻撃の衝撃波モデル
-	modelShockwave_ = Model::CreateFromOBJ("shockwave", true);
-
-	// 強攻撃の衝撃波を初期化
+	// 衝撃波の初期化
 	shockwaveEffect_.Initialize(modelShockwave_, &camera_);
-
-	// パーティクル用モデルの生成
-	modelParticle_ = Model::CreateFromOBJ("plane", true);
 
 	// パーティクルの初期化
 	particleManager_.Initialize(modelParticle_, &camera_);
@@ -163,12 +213,57 @@ void GameScene::Initialize(int stageNumber) {
 	// 敵撃破用の立体パーティクルを初期化
 	deathParticleManager_.Initialize(modelBlock_, &camera_, true);
 
-	// 溜め攻撃用パーティクルの初期化
+	// 溜め攻撃用パーティクルを初期化
 	chargeParticleManager_.Initialize(modelParticle_, &camera_);
+}
+
+// ゲーム内エフェクトを初期化
+void GameScene::InitializeEffects() {
+
+	// エフェクトを基底クラスのポインタに登録
+	effects_[0] = &gameOverEffect_;
+	effects_[1] = &gameClearEffect_;
+	effects_[2] = &gameStartEffect_;
+
+	// すべてのエフェクトを初期化
+	for (Effect* effect : effects_) {
+		effect->Initialize();
+	}
+}
+
+// プレイヤーを初期化
+void GameScene::InitializePlayer() {
+
+	// プレイヤーモデルの生成
+	modelPlayer_ = Model::CreateFromOBJ("player", true);
+	swordModel_ = Model::CreateFromOBJ("sword", true);
+
+	// ダッシュ残像の初期化
+	dashAfterimage_.Initialize(modelPlayer_, &camera_);
+
+	// プレイヤーの生成
+	player_ = std::make_unique<Player>();
+
+	// プレイヤーの初期位置を取得
+	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
+
+	// プレイヤーの初期化
+	player_->Initialize(modelPlayer_, swordModel_, &camera_, playerPosition);
+
+	// プレイヤーに必要なオブジェクトを設定
+	player_->SetMapChipField(mapChipField_.get());
+	player_->SetDashAfterimage(&dashAfterimage_);
+	player_->SetChargeParticleManager(&chargeParticleManager_);
+	player_->SetControllable(false);
+}
+
+// ステージデータを読み込む
+void GameScene::LoadStageData() {
 
 	mapChipField_ = std::make_unique<MapChipField>();
 
 	stageMapLoader_.LoadMap(stageNumber_, *mapChipField_);
+
 #ifdef USE_IMGUI
 	mapEditor_.SetMapSizeInputs(static_cast<int>(mapChipField_->GetNumBlockHorizontal()), static_cast<int>(mapChipField_->GetNumBlockVertical()));
 #endif
@@ -182,96 +277,95 @@ void GameScene::Initialize(int stageNumber) {
 	stageDataLoader_.LoadStageObjects(stageNumber_, stagePlacementData_);
 
 	// Gateの配置を読み込む
-	bool hasGate = false;
+	gateOpened_ = !ApplyGatePlacement();
+}
 
-	for (const auto& object : stagePlacementData_.GetObjects()) {
-		if (object.type == StageObjectType::Gate) {
-			mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
-			mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
-			hasGate = true;
-		}
-	}
-
-	// Gateがなければゴールを解放
-	gateOpened_ = !hasGate;
+// ステージ情報をデバッグ出力
+void GameScene::OutputStageDebugInfo() {
 
 	OutputDebugStringA(("Player: " + std::to_string(stagePlacementData_.GetPlayerX()) + "," + std::to_string(stagePlacementData_.GetPlayerY()) + "\n").c_str());
 
 	OutputDebugStringA(("Goal: " + std::to_string(stagePlacementData_.GetFlagX()) + "," + std::to_string(stagePlacementData_.GetFlagY()) + "\n").c_str());
 
 	OutputDebugStringA(("Enemy Count: " + std::to_string(stagePlacementData_.GetEnemyPositions().size()) + "\n").c_str());
+}
 
-	// ゴールを初期化
-	goal_.Initialize(mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetFlagX(), stagePlacementData_.GetFlagY()));
+// 敵を初期化
+void GameScene::InitializeEnemies() {
 
-	GenerateBlocks();
-
-	// 3Dモデルデータの生成
-	modelPlayer_ = Model::CreateFromOBJ("player", true);
-
-	// ダッシュ残像の初期化
-	dashAfterimage_.Initialize(modelPlayer_, &camera_);
-
-	swordModel_ = Model::CreateFromOBJ("sword", true);
-
-	// 自キャラの生成
-	player_ = std::make_unique<Player>();
-
-	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
-
-	// 自キャラの初期化
-	player_->Initialize(modelPlayer_, swordModel_, &camera_, playerPosition);
-
-	player_->SetMapChipField(mapChipField_.get());
-
-	// ダッシュ残像をプレイヤーに設定
-	player_->SetDashAfterimage(&dashAfterimage_);
-
-	// 溜め攻撃用パーティクルをプレイヤーに設定
-	player_->SetChargeParticleManager(&chargeParticleManager_);
-
-	// ゲーム開始演出中は操作できないようにする
-	player_->SetControllable(false);
-
-	// 敵のモデル
+	// 敵のモデルを生成して初期化
 	enemyManager_.Initialize(Model::CreateFromOBJ("enemy", true), &camera_);
 
 	// 敵を生成
 	GenerateEnemies();
+}
 
-	// カメラコントローラの初期化
+// カメラコントローラを初期化
+void GameScene::InitializeCameraController() {
+
 	CController_ = std::make_unique<CameraController>();
 	CController_->Initialize(&camera_);
 	CController_->SetTarget(player_.get());
 
 	// マップサイズに合わせてカメラの移動範囲を設定
 	CController_->SetMovableAreaByMapSize(mapChipField_->GetNumBlockHorizontal(), mapChipField_->GetNumBlockVertical());
-	CController_->Reset();
 
-	// HPバー関連の処理の初期化
+	CController_->Reset();
+}
+
+// HPバーを初期化
+void GameScene::InitializeHpBar() {
+
 	hpBar_.Initialize();
 
 	// HPバーをオブザーバーとして登録
 	player_->AddHpObserver(&hpBar_);
+}
 
+// 背景と操作説明を初期化
+void GameScene::InitializePresentation() {
+
+	// スカイドームの初期化
 	modelSkyDome_ = Model::CreateFromOBJ("sky", true);
 	skyDome_ = std::make_unique<SkyDome>();
 	skyDome_->Initialize(modelSkyDome_, &camera_);
 
+	// 操作説明のスプライトを生成
 	controlsSprite_ = Sprite::Create(TextureManager::Load("controls.png"), {960.0f, 0.0f});
+}
 
-	// エフェクトを基底クラスのポインタに登録
-	effects_[0] = &gameOverEffect_;
-	effects_[1] = &gameClearEffect_;
-	effects_[2] = &gameStartEffect_;
+// ヒットストップを更新
+bool GameScene::UpdateHitStop() {
 
-	// すべてのエフェクトを初期化
-	for (int i = 0; i < 3; i++) {
-		effects_[i]->Initialize();
+	if (hitStopTimer_ <= 0) {
+		return false;
 	}
 
-	// ゲーム開始状態にする
-	ChangeState(std::make_unique<GameSceneStartState>());
+	hitStopTimer_--;
+	return true;
+}
+
+// パーティクルと戦闘演出を更新
+void GameScene::UpdateEffects() {
+
+	particleManager_.Update();
+	deathParticleManager_.Update();
+	chargeParticleManager_.Update();
+	shockwaveEffect_.Update();
+	dashAfterimage_.Update();
+}
+
+// ゲームシーンの状態を更新
+void GameScene::UpdateSceneState() {
+
+	if (state_) {
+		state_->Update(*this);
+	}
+
+	// 状態更新が終わってから状態を切り替える
+	if (nextState_) {
+		state_ = std::move(nextState_);
+	}
 }
 
 void GameScene::OnUpdate() {
@@ -299,27 +393,15 @@ void GameScene::OnUpdate() {
 #endif
 
 	// ヒットストップ中はゲーム全体を停止
-	if (hitStopTimer_ > 0) {
-		hitStopTimer_--;
+	if (UpdateHitStop()) {
 		return;
 	}
 
-	// パーティクルの更新
-	particleManager_.Update();
-	deathParticleManager_.Update();
-	chargeParticleManager_.Update();
-	shockwaveEffect_.Update();
-	dashAfterimage_.Update();
+	// エフェクトの更新
+	UpdateEffects();
 
-	// 現在の状態を更新
-	if (state_) {
-		state_->Update(*this);
-	}
-
-	// 状態更新が終わってから状態を切り替える
-	if (nextState_) {
-		state_ = std::move(nextState_);
-	}
+	// ゲームシーンの状態を更新
+	UpdateSceneState();
 }
 
 void GameScene::OnDraw() {
@@ -327,25 +409,8 @@ void GameScene::OnDraw() {
 	// 3Dモデル描画前処理
 	Model::PreDraw();
 
-	skyDome_->Draw();
-
-	// ブロックの描画
-	blockManager_.Draw(camera_);
-
-	// ゴールの旗を描画
-	goal_.Draw(modelBlock_, camera_);
-
-	// 自キャラの描画
-	player_->Draw();
-
-	enemyManager_.Draw();
-
-	// パーティクルの描画
-	particleManager_.Draw();
-	deathParticleManager_.Draw();
-	chargeParticleManager_.Draw();
-	dashAfterimage_.Draw();
-	shockwaveEffect_.Draw();
+	DrawWorld();
+	DrawEffects();
 
 	// 3Dモデル描画後処理
 	Model::PostDraw();
@@ -353,17 +418,42 @@ void GameScene::OnDraw() {
 	// スプライト描画前処理
 	Sprite::PreDraw();
 
-	// HPバー描画
-	hpBar_.Draw();
-	controlsSprite_->Draw();
-
-	// すべてのエフェクトを描画
-	for (int i = 0; i < 3; i++) {
-		effects_[i]->Draw();
-	}
+	DrawUI();
 
 	// スプライト描画後処理
 	Sprite::PostDraw();
+}
+
+// 3Dオブジェクトを描画
+void GameScene::DrawWorld() {
+
+	skyDome_->Draw();
+
+	blockManager_.Draw(camera_);
+	goal_.Draw(modelBlock_, camera_);
+	player_->Draw();
+	enemyManager_.Draw();
+}
+
+// パーティクルと戦闘演出を描画
+void GameScene::DrawEffects() {
+
+	particleManager_.Draw();
+	deathParticleManager_.Draw();
+	chargeParticleManager_.Draw();
+	dashAfterimage_.Draw();
+	shockwaveEffect_.Draw();
+}
+
+// UIと画面演出を描画
+void GameScene::DrawUI() {
+
+	hpBar_.Draw();
+	controlsSprite_->Draw();
+
+	for (Effect* effect : effects_) {
+		effect->Draw();
+	}
 }
 
 GameScene::~GameScene() {
@@ -398,38 +488,20 @@ void GameScene::RestartGame() {
 	goal_.SetPosition(goalPosition);
 
 	// 門を閉じた状態に戻す
-	bool hasGate = false;
-
-	for (const auto& object : stagePlacementData_.GetObjects()) {
-		if (object.type == StageObjectType::Gate) {
-			mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
-			mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
-			hasGate = true;
-		}
-	}
-
-	gateOpened_ = !hasGate;
+	gateOpened_ = !ApplyGatePlacement();
 
 	// ブロックと敵を再生成する
 	GenerateBlocks();
 	GenerateEnemies();
 
-	// パーティクルと残っている戦闘演出を消す
-	particleManager_.Clear();
-	deathParticleManager_.Clear();
-	chargeParticleManager_.Clear();
-	dashAfterimage_.Clear();
-	shockwaveEffect_.Reset();
-	hitStopTimer_ = 0;
+	// パーティクルと戦闘演出をリセット
+	ResetEffects();
 
 	// カメラを初期位置に戻す
 	CController_->Reset();
 
 	// ゲームの記録をリセット
-	playTimer_ = 0;
-	defeatedEnemyCount_ = 0;
-	result_ = GameResult::None;
-	finished_ = false;
+	ResetGameResult();
 
 	// 演出をリセット
 	gameStartEffect_.Restart();
@@ -440,3 +512,70 @@ void GameScene::RestartGame() {
 	nextState_.reset();
 	state_ = std::make_unique<GameSceneStartState>();
 }
+
+// ゲームの記録をリセット
+void GameScene::ResetGameResult() {
+
+	playTimer_ = 0;
+	defeatedEnemyCount_ = 0;
+	result_ = GameResult::None;
+	finished_ = false;
+}
+
+// パーティクルと戦闘演出をリセット
+void GameScene::ResetEffects() {
+
+	particleManager_.Clear();
+	deathParticleManager_.Clear();
+	chargeParticleManager_.Clear();
+	dashAfterimage_.Clear();
+	shockwaveEffect_.Reset();
+
+	hitStopTimer_ = 0;
+}
+
+// Gateを配置する
+bool GameScene::ApplyGatePlacement() {
+
+	bool hasGate = false;
+
+	for (const auto& object : stagePlacementData_.GetObjects()) {
+
+		if (object.type != StageObjectType::Gate) {
+			continue;
+		}
+
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
+
+		hasGate = true;
+	}
+
+	return hasGate;
+}
+
+// 門番を倒したら門を開く
+void GameScene::UpdateGate() {
+
+	if (gateOpened_ || !enemyManager_.IsGateEnemyDefeated()) {
+		return;
+	}
+
+	for (const auto& object : stagePlacementData_.GetObjects()) {
+
+		if (object.type != StageObjectType::Gate) {
+			continue;
+		}
+
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlank);
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlank);
+	}
+
+	// ブロックの表示を更新
+	blockManager_.Generate(mapChipField_.get());
+
+	gateOpened_ = true;
+}
+
+// 敵撃破数を更新
+void GameScene::UpdateDefeatedEnemyCount() { defeatedEnemyCount_ += enemyManager_.RemoveDeadEnemies(); }

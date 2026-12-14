@@ -6,7 +6,7 @@ using namespace KamataEngine;
 
 // 赤い衝撃演出状態
 void GameOverEffectFlashState::Update(GameOverEffect& effect) {
-	float alpha = effect.flashAlpha_ * (1.0f - static_cast<float>(effect.timer_ - 1) / static_cast<float>(effect.flashFrame_));
+	const float alpha = effect.flashAlpha_ * (1.0f - static_cast<float>(effect.timer_ - 1) / static_cast<float>(effect.flashFrame_));
 
 	effect.fadeSprite_->SetColor({1.0f, 0.0f, 0.0f, alpha});
 
@@ -32,9 +32,13 @@ void GameOverEffect::ChangeState(std::unique_ptr<GameOverEffectState> newState) 
 
 // 初期化
 void GameOverEffect::Initialize() {
+	// 暗転用スプライトを生成
 	fadeSprite_.reset(Sprite::Create(TextureManager::Load("white1x1.png"), {0.0f, 0.0f}));
 
+	// 画面全体を覆うサイズに設定
 	fadeSprite_->SetSize({1280.0f, 720.0f});
+
+	// 初期状態は透明
 	fadeSprite_->SetColor({0.0f, 0.0f, 0.0f, 0.0f});
 }
 
@@ -48,18 +52,21 @@ void GameOverEffect::Start(const Camera& camera) {
 	nextState_.reset();
 }
 
-void GameOverEffect::Reset(KamataEngine::Camera& camera) {
+void GameOverEffect::Reset(Camera& camera) {
 	isPlaying_ = false;
 	timer_ = 0;
 
+	// カメラの画角を元に戻す
 	if (startFovY_ > 0.0f) {
 		camera.fovAngleY = startFovY_;
 		camera.UpdateMatrix();
 	}
 
+	// 状態を初期化
 	state_.reset();
 	nextState_.reset();
 
+	// フェードを透明に戻す
 	if (fadeSprite_ != nullptr) {
 		fadeSprite_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
 	}
@@ -73,10 +80,10 @@ bool GameOverEffect::Update(Camera& camera) {
 
 	timer_++;
 
-	// カメラを30フレームかけてズームイン
+	// カメラをズームイン
 	if (timer_ <= zoomFrame_) {
-		float t = static_cast<float>(timer_) / static_cast<float>(zoomFrame_);
-		float ease = t * t;
+		const float t = static_cast<float>(timer_) / static_cast<float>(zoomFrame_);
+		const float ease = t * t;
 
 		camera.fovAngleY = startFovY_ * (1.0f - zoomAmount_ * ease);
 	}

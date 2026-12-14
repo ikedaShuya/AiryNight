@@ -24,16 +24,30 @@ public:
 	const std::vector<ObjectPosition>& GetObjects() const { return objects_; }
 
 	// 配置物を追加
-	void AddObject(StageObjectType type, int x, int y) { objects_.push_back({type, x, y}); }
+	void AddObject(StageObjectType type, int x, int y) {
+		objects_.push_back({type, x, y});
+
+		if (type == StageObjectType::Enemy) {
+			enemyPositionsDirty_ = true;
+		}
+	}
 
 	// 指定した配置物を削除
 	void RemoveObject(StageObjectType type, int x, int y) {
 		for (auto it = objects_.begin(); it != objects_.end(); ++it) {
+
+			// 通常の削除
 			if (it->type == type && it->x == x && it->y == y) {
 				objects_.erase(it);
+
+				if (type == StageObjectType::Enemy) {
+					enemyPositionsDirty_ = true;
+				}
+
 				return;
 			}
 
+			// Gateは下側の座標を指定しても削除できる
 			if (type == StageObjectType::Gate && it->type == StageObjectType::Gate && it->x == x && it->y + 1 == y) {
 				objects_.erase(it);
 				return;
@@ -51,20 +65,28 @@ public:
 		return false;
 	}
 
+	// 指定した場所に配置物があるか確認
 	bool HasAnyObject(int x, int y) const {
 		for (const ObjectPosition& object : objects_) {
+
+			// 配置物本体
 			if (object.x == x && object.y == y) {
 				return true;
 			}
 
+			// Gateは上下2マスを占有する
 			if (object.type == StageObjectType::Gate && object.x == x && object.y + 1 == y) {
 				return true;
 			}
 		}
+
 		return false;
 	}
 
-	void ClearObjects() { objects_.clear(); }
+	void ClearObjects() {
+		objects_.clear();
+		enemyPositionsDirty_ = true;
+	}
 
 	// ------------------------------
 	// 既存コードとの互換性用
@@ -117,12 +139,16 @@ public:
 	}
 
 	const std::vector<EnemyPosition>& GetEnemyPositions() const {
-		enemyPositions_.clear();
+		if (enemyPositionsDirty_) {
+			enemyPositions_.clear();
 
-		for (const auto& object : objects_) {
-			if (object.type == StageObjectType::Enemy) {
-				enemyPositions_.push_back({static_cast<uint32_t>(object.x), static_cast<uint32_t>(object.y)});
+			for (const auto& object : objects_) {
+				if (object.type == StageObjectType::Enemy) {
+					enemyPositions_.push_back({static_cast<uint32_t>(object.x), static_cast<uint32_t>(object.y)});
+				}
 			}
+
+			enemyPositionsDirty_ = false;
 		}
 
 		return enemyPositions_;
@@ -145,6 +171,10 @@ private:
 				++it;
 			}
 		}
+
+		if (type == StageObjectType::Enemy) {
+			enemyPositionsDirty_ = true;
+		}
 	}
 
 private:
@@ -152,4 +182,5 @@ private:
 
 	// 古いコードとの互換性用キャッシュ
 	mutable std::vector<EnemyPosition> enemyPositions_;
+	mutable bool enemyPositionsDirty_ = true;
 };

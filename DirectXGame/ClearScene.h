@@ -1,14 +1,15 @@
 #pragma once
+
+#include "ClearSceneEffect.h"
+#include "ClearSceneLayout.h"
+#include "ClearSceneState.h"
+#include "Effect.h"
 #include "KamataEngine.h"
 #include "Math.h"
-#include "SkyDome.h"
-#include "ClearSceneLayout.h"
-#include "ClearSceneEffect.h"
 #include "Scene.h"
-#include "Effect.h"
-#include "ClearSceneState.h"
+#include "SkyDome.h"
+
 #include <memory>
-#include <numbers>
 
 class ClearScene : public Scene {
 public:
@@ -27,78 +28,91 @@ public:
 	/// </summary>
 	void OnDraw() override;
 
+	// シーン・リザルト情報取得
 	bool IsFinished() const override { return finished_; }
-
 	int GetScore() const { return score_; }
 	char GetRank() const { return rank_; }
 
 private:
-
 	friend class ClearSceneEffectState;
 	friend class ClearSceneResultState;
+
+	// ============================
+	// 内部処理
+	// ============================
 
 	// 状態変更
 	void ChangeState(std::unique_ptr<ClearSceneState> newState);
 
-	// リザルト画面のレイアウト管理
+	// レイアウト反映
+	void UpdateLayout();
+
+	// スプライト生成
+	void InitializeSprites(const char* textureFileName);
+	void InitializeTimeSprites(const char* digitTextureNames[10]);
+	void InitializeDefeatedCountSprites(const char* digitTextureNames[10]);
+
+	// リザルト計算
+	void CalculateScore();
+	void DetermineRank();
+
+	// 数字変換
+	void CalculateTimeDigits();
+	void CalculateDefeatedCountDigits();
+
+	// ============================
+	// メンバ変数
+	// ============================
+
+	// リザルト画面レイアウト
 	ClearSceneLayout layout_;
 
-	// 終了フラグ
+	// シーン管理
 	bool finished_ = false;
-
-	// ステージ番号
 	int stageNumber_ = 1;
 
-	// ゲームのプレイ時間
+	// リザルト情報
 	int playTimer_ = 0;
-
-	// 敵の撃破数
 	int defeatedEnemyCount_ = 0;
+	int remainingHp_ = 0;
+	int totalEnemyCount_ = 0;
+	int score_ = 0;
+	char rank_ = 'C';
 
-	// 敵の撃破数表示用
-	std::unique_ptr<KamataEngine::Sprite> defeatedCountSprites_[2];
+	// カメラ・背景
+	KamataEngine::Camera camera_;
+	KamataEngine::WorldTransform worldTransformTitle_;
+	std::unique_ptr<KamataEngine::Model> modelTitle_;
+	std::unique_ptr<SkyDome> skyDome_;
+	std::unique_ptr<KamataEngine::Model> modelSkyDome_;
 
-	// 撃破数の数字
-	int defeatedCountDigits_[2] = {};
-
-	// リザルト項目名の画像
+	// リザルト表示用スプライト
 	std::unique_ptr<KamataEngine::Sprite> resultStageSprite_;
 	std::unique_ptr<KamataEngine::Sprite> resultTimeSprite_;
 	std::unique_ptr<KamataEngine::Sprite> resultDefeatedSprite_;
 	std::unique_ptr<KamataEngine::Sprite> resultPanelSprite_;
 
+	// ステージ番号表示
 	std::unique_ptr<KamataEngine::Sprite> stageNumberSprite_;
+
+	// プレイ時間表示
 	std::unique_ptr<KamataEngine::Sprite> timeSprites_[4];
 	std::unique_ptr<KamataEngine::Sprite> timeColonSprite_;
 	std::unique_ptr<KamataEngine::Sprite> timeColonDot2Sprite_;
-
-	// 時間の数字
 	int timeDigits_[4] = {};
 
-	KamataEngine::Camera camera_;
+	// 敵撃破数表示
+	std::unique_ptr<KamataEngine::Sprite> defeatedCountSprites_[2];
+	int defeatedCountDigits_[2] = {};
 
-	KamataEngine::WorldTransform worldTransformTitle_;
-
-	std::unique_ptr<KamataEngine::Model> modelTitle_;
-	std::unique_ptr<SkyDome> skyDome_;
-	std::unique_ptr<KamataEngine::Model> modelSkyDome_;
+	// 操作案内
 	std::unique_ptr<KamataEngine::Sprite> pressSpaceSprite_;
 
 	// クリア演出
 	ClearSceneEffect clearSceneEffect_;
-
-	// エフェクトの基底クラスのポインタ
 	Effect* effect_ = nullptr;
 
-	// 現在の状態
+	// シーン状態
 	std::unique_ptr<ClearSceneState> state_;
-
-	// 次の状態
 	std::unique_ptr<ClearSceneState> nextState_;
-
-	int remainingHp_ = 0;
-	int totalEnemyCount_ = 0;
-
-	int score_ = 0;
-	char rank_ = 'C';
 };
