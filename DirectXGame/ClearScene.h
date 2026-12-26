@@ -32,8 +32,15 @@ public:
 	bool IsFinished() const override { return finished_; }
 	int GetScore() const { return score_; }
 	char GetRank() const { return rank_; }
+	const char* GetRankDescription() const { return rankDescription_; }
 
 private:
+
+	// リザルト表示桁数
+	static constexpr int kTimeDigitCount = ClearSceneLayout::kTimeDigitCount;
+
+	static constexpr int kDefeatedCountDigitCount = ClearSceneLayout::kDefeatedCountDigitCount;
+
 	friend class ClearSceneEffectState;
 	friend class ClearSceneResultState;
 
@@ -78,6 +85,7 @@ private:
 	int totalEnemyCount_ = 0;
 	int score_ = 0;
 	char rank_ = 'C';
+	const char* rankDescription_ = "Clear";
 
 	// カメラ・背景
 	KamataEngine::Camera camera_;
@@ -96,14 +104,14 @@ private:
 	std::unique_ptr<KamataEngine::Sprite> stageNumberSprite_;
 
 	// プレイ時間表示
-	std::unique_ptr<KamataEngine::Sprite> timeSprites_[4];
+	std::unique_ptr<KamataEngine::Sprite> timeSprites_[kTimeDigitCount];
 	std::unique_ptr<KamataEngine::Sprite> timeColonSprite_;
 	std::unique_ptr<KamataEngine::Sprite> timeColonDot2Sprite_;
-	int timeDigits_[4] = {};
+	int timeDigits_[kTimeDigitCount] = {};
 
 	// 敵撃破数表示
-	std::unique_ptr<KamataEngine::Sprite> defeatedCountSprites_[2];
-	int defeatedCountDigits_[2] = {};
+	std::unique_ptr<KamataEngine::Sprite> defeatedCountSprites_[kDefeatedCountDigitCount];
+	int defeatedCountDigits_[kDefeatedCountDigitCount] = {};
 
 	// 操作案内
 	std::unique_ptr<KamataEngine::Sprite> pressSpaceSprite_;

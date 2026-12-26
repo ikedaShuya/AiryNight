@@ -3,6 +3,121 @@
 
 #ifdef USE_IMGUI
 #include <imgui.h>
+
+namespace {
+
+// float型のパラメータ設定
+struct EnemyFloatParameterData {
+	const char* label;
+	float EnemyParameters::* member;
+	float minValue;
+	float maxValue;
+};
+
+// int型のパラメータ設定
+struct EnemyIntParameterData {
+	const char* label;
+	int EnemyParameters::* member;
+	int minValue;
+	int maxValue;
+};
+
+// 移動
+constexpr EnemyFloatParameterData kMovementParameters[] = {
+    {"Walk Speed",    &EnemyParameters::walkSpeed,    0.001f, 0.1f },
+    {"Move Duration", &EnemyParameters::moveDuration, 0.1f,   10.0f},
+    {"Wait Duration", &EnemyParameters::waitDuration, 0.1f,   10.0f},
+};
+
+// サイズ・衝突
+constexpr EnemyFloatParameterData kSizeParameters[] = {
+    {"Width",                &EnemyParameters::width,              0.1f, 2.0f},
+    {"Height",               &EnemyParameters::height,             0.1f, 2.0f},
+    {"Blank",                &EnemyParameters::blank,              0.0f, 0.2f},
+    {"Floor Ahead Distance", &EnemyParameters::floorAheadDistance, 0.0f, 1.0f},
+};
+
+// 落下
+constexpr EnemyFloatParameterData kFallingParameters[] = {
+    {"Gravity",        &EnemyParameters::gravity,      0.001f, 0.1f},
+    {"Max Fall Speed", &EnemyParameters::maxFallSpeed, 0.01f,  2.0f},
+    {"Fall Death Y",   &EnemyParameters::fallDeathY,   -30.0f, 0.0f},
+};
+
+// HP・ダメージ
+constexpr EnemyIntParameterData kHpParameters[] = {
+    {"Max HP",           &EnemyParameters::maxHp,           1, 20 },
+    {"Invincible Frame", &EnemyParameters::invincibleFrame, 0, 120},
+};
+
+// ノックバック
+constexpr EnemyFloatParameterData kKnockbackParameters[] = {
+    {"Knockback Attenuation",    &EnemyParameters::knockbackAttenuation,   0.0f, 1.0f},
+    {"Knockback Power",          &EnemyParameters::knockbackPower,         0.0f, 1.0f},
+    {"Knockback Turn Threshold", &EnemyParameters::knockbackTurnThreshold, 0.0f, 0.1f},
+};
+
+// アニメーション
+constexpr EnemyFloatParameterData kAnimationParameters[] = {
+    {"Base Angle",       &EnemyParameters::baseAngle,      -3.14f, 3.14f},
+    {"Neck Roll Angle",  &EnemyParameters::neckRollAngle,  0.0f,   3.14f},
+    {"Neck Roll Speed",  &EnemyParameters::neckRollSpeed,  0.0f,   10.0f},
+    {"Neck Nod Angle",   &EnemyParameters::neckNodAngle,   0.0f,   1.5f },
+    {"Neck Nod Speed",   &EnemyParameters::neckNodSpeed,   0.0f,   10.0f},
+    {"Body Sway Amount", &EnemyParameters::bodySwayAmount, 0.0f,   0.1f },
+    {"Body Sway Speed",  &EnemyParameters::bodySwaySpeed,  0.0f,   5.0f },
+    {"Return Speed",     &EnemyParameters::returnSpeed,    0.001f, 1.0f },
+};
+
+// float型スライダーの共通描画
+template<size_t N> void DrawFloatParameters(EnemyParameters& p, const EnemyFloatParameterData (&data)[N]) {
+
+	const EnemyParameters defaultParameters{};
+
+	for (const auto& item : data) {
+		ImGui::SliderFloat(item.label, &(p.*item.member), item.minValue, item.maxValue);
+
+		ImGui::SameLine();
+
+		ImGui::PushID(item.label);
+
+		if (ImGui::Button("Reset")) {
+			p.*item.member = defaultParameters.*item.member;
+		}
+
+		ImGui::PopID();
+	}
+}
+
+// int型スライダーの共通描画
+template<size_t N> bool DrawIntParameters(EnemyParameters& p, const EnemyIntParameterData (&data)[N]) {
+
+	const EnemyParameters defaultParameters{};
+	bool changed = false;
+
+	for (const auto& item : data) {
+		if (ImGui::SliderInt(item.label, &(p.*item.member), item.minValue, item.maxValue)) {
+
+			changed = true;
+		}
+
+		ImGui::SameLine();
+
+		ImGui::PushID(item.label);
+
+		if (ImGui::Button("Reset")) {
+			p.*item.member = defaultParameters.*item.member;
+			changed = true;
+		}
+
+		ImGui::PopID();
+	}
+
+	return changed;
+}
+
+} // namespace
+
 #endif
 
 void EnemyManager::DrawDebugGui() {
@@ -11,14 +126,12 @@ void EnemyManager::DrawDebugGui() {
 	EnemyParameters& p = Enemy::GetParameters();
 
 	ImGui::Text("Enemy Parameters");
-
 	ImGui::SameLine();
 
 	// 全パラメータを初期値に戻す
 	if (ImGui::Button("Reset All")) {
 		p = EnemyParameters{};
 
-		// 現在出現している敵のHPも初期値に戻す
 		for (const auto& enemy : enemies_) {
 			enemy->SetMaxHp(p.maxHp);
 		}
@@ -26,171 +139,41 @@ void EnemyManager::DrawDebugGui() {
 
 	// 移動
 	if (ImGui::CollapsingHeader("Movement", ImGuiTreeNodeFlags_DefaultOpen)) {
-
-		ImGui::SliderFloat("Walk Speed", &p.walkSpeed, 0.001f, 0.1f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##WalkSpeed")) {
-			p.walkSpeed = 0.02f;
-		}
-
-		ImGui::SliderFloat("Move Duration", &p.moveDuration, 0.1f, 10.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##MoveDuration")) {
-			p.moveDuration = 2.0f;
-		}
-
-		ImGui::SliderFloat("Wait Duration", &p.waitDuration, 0.1f, 10.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##WaitDuration")) {
-			p.waitDuration = 1.0f;
-		}
+		DrawFloatParameters(p, kMovementParameters);
 	}
 
 	// サイズ・衝突
 	if (ImGui::CollapsingHeader("Size / Collision", ImGuiTreeNodeFlags_DefaultOpen)) {
-
-		ImGui::SliderFloat("Width", &p.width, 0.1f, 2.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##Width")) {
-			p.width = 0.8f;
-		}
-
-		ImGui::SliderFloat("Height", &p.height, 0.1f, 2.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##Height")) {
-			p.height = 0.8f;
-		}
-
-		ImGui::SliderFloat("Blank", &p.blank, 0.0f, 0.2f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##Blank")) {
-			p.blank = 0.04f;
-		}
-
-		ImGui::SliderFloat("Floor Ahead Distance", &p.floorAheadDistance, 0.0f, 1.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##FloorAheadDistance")) {
-			p.floorAheadDistance = 0.15f;
-		}
+		DrawFloatParameters(p, kSizeParameters);
 	}
 
 	// 落下
 	if (ImGui::CollapsingHeader("Falling", ImGuiTreeNodeFlags_DefaultOpen)) {
-
-		ImGui::SliderFloat("Gravity", &p.gravity, 0.001f, 0.1f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##Gravity")) {
-			p.gravity = 0.02f;
-		}
-
-		ImGui::SliderFloat("Max Fall Speed", &p.maxFallSpeed, 0.01f, 2.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##MaxFallSpeed")) {
-			p.maxFallSpeed = 0.42f;
-		}
-
-		ImGui::SliderFloat("Fall Death Y", &p.fallDeathY, -30.0f, 0.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##FallDeathY")) {
-			p.fallDeathY = -10.0f;
-		}
+		DrawFloatParameters(p, kFallingParameters);
 	}
 
-	// HP・無敵時間
+	// HP・ダメージ
 	if (ImGui::CollapsingHeader("HP / Damage", ImGuiTreeNodeFlags_DefaultOpen)) {
+		const int previousMaxHp = p.maxHp;
 
-		if (ImGui::SliderInt("Max HP", &p.maxHp, 1, 20)) {
+		DrawIntParameters(p, kHpParameters);
+
+		// 最大HPが変わった場合のみ反映
+		if (p.maxHp != previousMaxHp) {
 			for (const auto& enemy : enemies_) {
 				enemy->SetMaxHp(p.maxHp);
 			}
-		}
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##MaxHP")) {
-			p.maxHp = 3;
-			for (const auto& enemy : enemies_) {
-				enemy->SetMaxHp(p.maxHp);
-			}
-		}
-
-		ImGui::SliderInt("Invincible Frame", &p.invincibleFrame, 0, 120);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##InvincibleFrame")) {
-			p.invincibleFrame = 20;
 		}
 	}
 
 	// ノックバック
 	if (ImGui::CollapsingHeader("Knockback", ImGuiTreeNodeFlags_DefaultOpen)) {
-
-		ImGui::SliderFloat("Knockback Attenuation", &p.knockbackAttenuation, 0.0f, 1.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##KnockbackAttenuation")) {
-			p.knockbackAttenuation = 0.85f;
-		}
-
-		ImGui::SliderFloat("Knockback Power", &p.knockbackPower, 0.0f, 1.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##KnockbackPower")) {
-			p.knockbackPower = 0.25f;
-		}
-
-		ImGui::SliderFloat("Knockback Turn Threshold", &p.knockbackTurnThreshold, 0.0f, 0.1f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##KnockbackTurnThreshold")) {
-			p.knockbackTurnThreshold = 0.01f;
-		}
+		DrawFloatParameters(p, kKnockbackParameters);
 	}
 
 	// アニメーション
 	if (ImGui::CollapsingHeader("Animation", ImGuiTreeNodeFlags_DefaultOpen)) {
-
-		ImGui::SliderFloat("Base Angle", &p.baseAngle, -3.14f, 3.14f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##BaseAngle")) {
-			p.baseAngle = -1.5f;
-		}
-
-		ImGui::SliderFloat("Neck Roll Angle", &p.neckRollAngle, 0.0f, 3.14f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##NeckRollAngle")) {
-			p.neckRollAngle = 1.0f;
-		}
-
-		ImGui::SliderFloat("Neck Roll Speed", &p.neckRollSpeed, 0.0f, 10.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##NeckRollSpeed")) {
-			p.neckRollSpeed = 4.0f;
-		}
-
-		ImGui::SliderFloat("Neck Nod Angle", &p.neckNodAngle, 0.0f, 1.5f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##NeckNodAngle")) {
-			p.neckNodAngle = 0.3f;
-		}
-
-		ImGui::SliderFloat("Neck Nod Speed", &p.neckNodSpeed, 0.0f, 10.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##NeckNodSpeed")) {
-			p.neckNodSpeed = 2.0f;
-		}
-
-		ImGui::SliderFloat("Body Sway Amount", &p.bodySwayAmount, 0.0f, 0.1f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##BodySwayAmount")) {
-			p.bodySwayAmount = 0.01f;
-		}
-
-		ImGui::SliderFloat("Body Sway Speed", &p.bodySwaySpeed, 0.0f, 5.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##BodySwaySpeed")) {
-			p.bodySwaySpeed = 0.8f;
-		}
-
-		ImGui::SliderFloat("Return Speed", &p.returnSpeed, 0.001f, 1.0f);
-		ImGui::SameLine();
-		if (ImGui::Button("Reset##ReturnSpeed")) {
-			p.returnSpeed = 0.12f;
-		}
+		DrawFloatParameters(p, kAnimationParameters);
 	}
 
 #endif

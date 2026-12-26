@@ -8,12 +8,72 @@
 #include "Player.h"
 #include "StagePlacementData.h"
 #include "StagePlacementDataSaver.h"
+#include "StageMapLoader.h"
+#include "StageObjectTypeData.h"
+#include "StageMapSizeData.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
 
 #include <algorithm>
 #include <vector>
+
+namespace {
+constexpr int kMinMapWidth = 1;
+constexpr int kMaxMapWidth = 500;
+constexpr int kMinMapHeight = 1;
+constexpr int kMaxMapHeight = 200;
+
+constexpr int kMapSizeInputStep = 1;
+constexpr int kMapSizeFastInputStep = 10;
+
+constexpr float kMinMapCellSize = 4.0f;
+constexpr float kMaxMapCellSize = 24.0f;
+
+constexpr int kObjectLegendItemsPerRow = 3;
+
+constexpr float kStandardButtonHeight = 40.0f;
+constexpr float kCompactButtonHeight = 32.0f;
+constexpr float kPresetButtonHeight = 30.0f;
+
+const ImVec4 kSectionTitleColor(0.4f, 0.8f, 1.0f, 1.0f);
+const ImVec4 kSelectedButtonColor(0.25f, 0.55f, 0.75f, 1.0f);
+const ImVec4 kEnabledStatusColor(0.3f, 1.0f, 0.5f, 1.0f);
+const ImVec4 kSuccessTextColor(0.2f, 1.0f, 0.3f, 1.0f);
+const ImVec4 kErrorTextColor(1.0f, 0.2f, 0.2f, 1.0f);
+
+constexpr int kMapSizePresetCount = kStageMapSizeDataCount;
+
+constexpr int kSelectionButtonsPerRow = 2;
+
+constexpr int kMapSizePresetButtonsPerRow = 3;
+
+struct ToolData {
+	const char* name;
+	int type;
+};
+
+constexpr ToolData kToolDatas[] = {
+    {"Empty", 0},
+    {"Block", 1},
+};
+
+constexpr int kToolCount = sizeof(kToolDatas) / sizeof(kToolDatas[0]);
+
+struct EditorModeData {
+	const char* name;
+	const char* currentText;
+	int mode;
+	ImVec4 color;
+};
+
+constexpr EditorModeData kEditorModes[] = {
+    {"Map Mode",    "CURRENT: MAP MODE",    0, ImVec4(0.4f, 0.8f, 1.0f, 1.0f)},
+    {"Object Mode", "CURRENT: OBJECT MODE", 1, ImVec4(1.0f, 0.7f, 0.3f, 1.0f)},
+};
+
+constexpr int kEditorModeCount = sizeof(kEditorModes) / sizeof(kEditorModes[0]);
+} // namespace
 
 using namespace KamataEngine;
 
@@ -34,7 +94,7 @@ void MapEditorController::UpdateMapZoom(MapEditor& mapEditor) {
 
 	// マップの拡大・縮小
 	ImGui::Spacing();
-	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "MAP ZOOM");
+	ImGui::TextColored(kSectionTitleColor, "MAP ZOOM");
 	ImGui::Separator();
 
 	float mapCellSize = mapEditor.GetMapCellSize();
@@ -43,18 +103,18 @@ void MapEditorController::UpdateMapZoom(MapEditor& mapEditor) {
 
 	ImGui::SetNextItemWidth(-1.0f);
 
-	if (ImGui::SliderFloat("##CellSize", &mapCellSize, 4.0f, 24.0f, "%.1f px")) {
+	if (ImGui::SliderFloat("##CellSize", &mapCellSize, kMinMapCellSize, kMaxMapCellSize, "%.1f px")) {
 		mapEditor.SetMapCellSize(mapCellSize);
 	}
 
-	ImGui::TextDisabled("Min: 4.0 px  /  Max: 24.0 px");
+	ImGui::TextDisabled("Min: %.1f px  /  Max: %.1f px", kMinMapCellSize, kMaxMapCellSize);
 }
 
 void MapEditorController::UpdateRangeSelect(MapEditor& mapEditor) {
 
 	// 範囲選択
 	ImGui::Spacing();
-	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "SELECTION");
+	ImGui::TextColored(kSectionTitleColor, "SELECTION");
 	ImGui::Separator();
 
 	bool isRangeSelectMode = mapEditor.IsRangeSelectMode();
@@ -66,7 +126,7 @@ void MapEditorController::UpdateRangeSelect(MapEditor& mapEditor) {
 	ImGui::SameLine();
 
 	if (isRangeSelectMode) {
-		ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.5f, 1.0f), "ON");
+		ImGui::TextColored(kEnabledStatusColor, "ON");
 	} else {
 		ImGui::TextDisabled("OFF");
 	}
@@ -87,7 +147,7 @@ void MapEditorController::UpdateEditMode(MapEditor& mapEditor) {
 	ImGui::SameLine();
 
 	if (isEditing) {
-		ImGui::TextColored(ImVec4(0.3f, 1.0f, 0.5f, 1.0f), "ENABLED");
+		ImGui::TextColored(kEnabledStatusColor, "ENABLED");
 	} else {
 		ImGui::TextDisabled("DISABLED");
 	}
@@ -97,44 +157,40 @@ void MapEditorController::UpdateEditMode(MapEditor& mapEditor) {
 
 void MapEditorController::UpdateEditorMode(MapEditor& mapEditor, int& editorMode) {
 
-	float modeButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;
+	float modeButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (kEditorModeCount - 1)) / kEditorModeCount;
 
 	ImGui::Spacing();
 
-	if (editorMode == 0) {
-		ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "CURRENT: MAP MODE");
-	} else {
-		ImGui::TextColored(ImVec4(1.0f, 0.7f, 0.3f, 1.0f), "CURRENT: OBJECT MODE");
+	// 現在のモード表示
+	for (int i = 0; i < kEditorModeCount; i++) {
+		if (editorMode == kEditorModes[i].mode) {
+			ImGui::TextColored(kEditorModes[i].color, "%s", kEditorModes[i].currentText);
+			break;
+		}
 	}
 
 	ImGui::Spacing();
 
-	// Map Mode
-	if (editorMode == 0) {
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.75f, 1.0f));
-	}
+	// モード選択ボタン
+	for (int i = 0; i < kEditorModeCount; i++) {
 
-	if (ImGui::Button("Map Mode", ImVec2(modeButtonWidth, 32))) {
-		editorMode = 0;
-	}
+		bool isSelected = editorMode == kEditorModes[i].mode;
 
-	if (editorMode == 0) {
-		ImGui::PopStyleColor();
-	}
+		if (isSelected) {
+			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
+		}
 
-	ImGui::SameLine();
+		if (ImGui::Button(kEditorModes[i].name, ImVec2(modeButtonWidth, kCompactButtonHeight))) {
+			editorMode = kEditorModes[i].mode;
+		}
 
-	// Object Mode
-	if (editorMode == 1) {
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.75f, 1.0f));
-	}
+		if (isSelected) {
+			ImGui::PopStyleColor();
+		}
 
-	if (ImGui::Button("Object Mode", ImVec2(modeButtonWidth, 32))) {
-		editorMode = 1;
-	}
-
-	if (editorMode == 1) {
-		ImGui::PopStyleColor();
+		if (i < kEditorModeCount - 1) {
+			ImGui::SameLine();
+		}
 	}
 
 	mapEditor.SetEditorMode(editorMode);
@@ -143,30 +199,31 @@ void MapEditorController::UpdateEditorMode(MapEditor& mapEditor, int& editorMode
 void MapEditorController::UpdateObjectType(MapEditor& mapEditor) {
 
 	ImGui::Spacing();
-	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "OBJECT TYPE");
+	ImGui::TextColored(kSectionTitleColor, "OBJECT TYPE");
 	ImGui::Separator();
 
 	int selectedObjectType = mapEditor.GetSelectedObjectType();
 
-	float objectButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;
+	float objectButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (kSelectionButtonsPerRow - 1)) / kSelectionButtonsPerRow;
 
-	const char* objectNames[] = {"Player", "Enemy", "Goal", "Treasure", "Trap", "Item", "Gate"};
+	for (int i = 0; i < kStageObjectTypeCount; i++) {
 
-	for (int i = 0; i < 7; i++) {
+		bool isSelected = selectedObjectType == i;
 
-		if (selectedObjectType == i) {
-			ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.75f, 1.0f));
+		if (isSelected) {
+			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
 		}
 
-		if (ImGui::Button(objectNames[i], ImVec2(objectButtonWidth, 40))) {
+		if (ImGui::Button(kStageObjectTypeDatas[i].name, ImVec2(objectButtonWidth, kStandardButtonHeight))) {
 			selectedObjectType = i;
 		}
 
-		if (selectedObjectType == i) {
+		if (isSelected) {
 			ImGui::PopStyleColor();
 		}
 
-		if (i % 2 == 0) {
+		// 指定列数ごとに改行
+		if (i % kSelectionButtonsPerRow != kSelectionButtonsPerRow - 1 && i < kStageObjectTypeCount - 1) {
 			ImGui::SameLine();
 		}
 	}
@@ -177,35 +234,30 @@ void MapEditorController::UpdateObjectType(MapEditor& mapEditor) {
 void MapEditorController::UpdateToolSelection(MapEditor& mapEditor, int& editMapType) {
 
 	ImGui::Spacing();
-	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "TOOL");
+	ImGui::TextColored(kSectionTitleColor, "TOOL");
 	ImGui::Separator();
 
-	float toolButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x) / 2.0f;
+	float toolButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (kSelectionButtonsPerRow - 1)) / kSelectionButtonsPerRow;
 
-	if (editMapType == 0) {
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.75f, 1.0f));
-	}
+	for (int i = 0; i < kToolCount; i++) {
 
-	if (ImGui::Button("Empty", ImVec2(toolButtonWidth, 40))) {
-		editMapType = 0;
-	}
+		bool isSelected = editMapType == kToolDatas[i].type;
 
-	if (editMapType == 0) {
-		ImGui::PopStyleColor();
-	}
+		if (isSelected) {
+			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
+		}
 
-	ImGui::SameLine();
+		if (ImGui::Button(kToolDatas[i].name, ImVec2(toolButtonWidth, kStandardButtonHeight))) {
+			editMapType = kToolDatas[i].type;
+		}
 
-	if (editMapType == 1) {
-		ImGui::PushStyleColor(ImGuiCol_Button, ImVec4(0.25f, 0.55f, 0.75f, 1.0f));
-	}
+		if (isSelected) {
+			ImGui::PopStyleColor();
+		}
 
-	if (ImGui::Button("Block", ImVec2(toolButtonWidth, 40))) {
-		editMapType = 1;
-	}
-
-	if (editMapType == 1) {
-		ImGui::PopStyleColor();
+		if (i % kSelectionButtonsPerRow != kSelectionButtonsPerRow - 1 && i < kToolCount - 1) {
+			ImGui::SameLine();
+		}
 	}
 
 	mapEditor.SetEditMapType(editMapType);
@@ -216,7 +268,7 @@ bool MapEditorController::UpdateMapSizeControls(
     MapChipField* mapChipField) {
 
 	ImGui::Spacing();
-	ImGui::TextColored(ImVec4(0.4f, 0.8f, 1.0f, 1.0f), "MAP SIZE");
+	ImGui::TextColored(kSectionTitleColor, "MAP SIZE");
 	ImGui::Separator();
 
 	int mapWidthInput = mapEditor.GetMapWidthInput();
@@ -228,7 +280,7 @@ bool MapEditorController::UpdateMapSizeControls(
 	ImGui::BeginGroup();
 	ImGui::Text("Width");
 	ImGui::SetNextItemWidth(inputWidth);
-	ImGui::InputInt("##MapWidth", &mapWidthInput, 1, 10);
+	ImGui::InputInt("##MapWidth", &mapWidthInput, kMapSizeInputStep, kMapSizeFastInputStep);
 	ImGui::EndGroup();
 
 	ImGui::SameLine();
@@ -237,43 +289,37 @@ bool MapEditorController::UpdateMapSizeControls(
 	ImGui::BeginGroup();
 	ImGui::Text("Height");
 	ImGui::SetNextItemWidth(inputWidth);
-	ImGui::InputInt("##MapHeight", &mapHeightInput, 1, 10);
+	ImGui::InputInt("##MapHeight", &mapHeightInput, kMapSizeInputStep, kMapSizeFastInputStep);
 	ImGui::EndGroup();
 
 	ImGui::Text("Presets");
 
-	float presetButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * 2.0f) / 3.0f;
+	// プリセット数に合わせてボタン幅を計算
+	float presetButtonWidth = (ImGui::GetContentRegionAvail().x - ImGui::GetStyle().ItemSpacing.x * (kMapSizePresetButtonsPerRow - 1)) / kMapSizePresetButtonsPerRow;
 
-	if (ImGui::Button("60 x 25", ImVec2(presetButtonWidth, 30))) {
-		mapWidthInput = 60;
-		mapHeightInput = 25;
-	}
+	for (int i = 0; i < kMapSizePresetCount; i++) {
 
-	ImGui::SameLine();
+		if (ImGui::Button(kStageMapSizeDatas[i].name, ImVec2(presetButtonWidth, kPresetButtonHeight))) {
+			mapWidthInput = kStageMapSizeDatas[i].width;
+			mapHeightInput = kStageMapSizeDatas[i].height;
+		}
 
-	if (ImGui::Button("100 x 35", ImVec2(presetButtonWidth, 30))) {
-		mapWidthInput = 100;
-		mapHeightInput = 35;
-	}
-
-	ImGui::SameLine();
-
-	if (ImGui::Button("150 x 50", ImVec2(presetButtonWidth, 30))) {
-		mapWidthInput = 150;
-		mapHeightInput = 50;
+		if (i % kMapSizePresetButtonsPerRow != kMapSizePresetButtonsPerRow - 1 && i < kMapSizePresetCount - 1) {
+			ImGui::SameLine();
+		}
 	}
 
 	mapEditor.SetMapSizeInputs(mapWidthInput, mapHeightInput);
 
 	bool changed = false;
 
-	if (ImGui::Button("Apply Map Size", ImVec2(-1.0f, 32.0f))) {
+	if (ImGui::Button("Apply Map Size", ImVec2(-1.0f, kCompactButtonHeight))) {
 		changed = true;
 
 		ApplyMapSize(mapEditor, mapWidthInput, mapHeightInput, placementData, blockManager, enemyManager, player, goal, cameraController, mapChipField);
 	}
 
-	ImGui::Text("Min: 1 x 1 / Max: 500 x 200");
+	ImGui::Text("Min: %d x %d / Max: %d x %d", kMinMapWidth, kMinMapHeight, kMaxMapWidth, kMaxMapHeight);
 	ImGui::Separator();
 
 	return changed;
@@ -283,18 +329,9 @@ void MapEditorController::ApplyMapSize(
     MapEditor& mapEditor, int& mapWidthInput, int& mapHeightInput, StagePlacementData& placementData, BlockManager& blockManager, EnemyManager& enemyManager, Player* player, Goal& goal,
     CameraController* cameraController, MapChipField* mapChipField) {
 
-	if (mapWidthInput < 1) {
-		mapWidthInput = 1;
-	}
-	if (mapHeightInput < 1) {
-		mapHeightInput = 1;
-	}
-	if (mapWidthInput > 500) {
-		mapWidthInput = 500;
-	}
-	if (mapHeightInput > 200) {
-		mapHeightInput = 200;
-	}
+	// 入力値を範囲内に収める
+	mapWidthInput = (std::max)(kMinMapWidth, (std::min)(mapWidthInput, kMaxMapWidth));
+	mapHeightInput = (std::max)(kMinMapHeight, (std::min)(mapHeightInput, kMaxMapHeight));
 
 	uint32_t oldWidth = mapChipField->GetNumBlockHorizontal();
 	uint32_t oldHeight = mapChipField->GetNumBlockVertical();
@@ -381,37 +418,20 @@ void MapEditorController::UpdateObjectLegend() {
 	ImGui::Text("OBJECT LEGEND");
 	ImGui::Separator();
 
-	// 1段目
-	ImGui::ColorButton("##LegendPlayer", ImVec4(50 / 255.0f, 150 / 255.0f, 255 / 255.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Player");
-	ImGui::SameLine();
+	for (int i = 0; i < kStageObjectTypeCount; i++) {
 
-	ImGui::ColorButton("##LegendEnemy", ImVec4(255 / 255.0f, 70 / 255.0f, 70 / 255.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Enemy");
-	ImGui::SameLine();
+		const StageObjectTypeData& data = kStageObjectTypeDatas[i];
 
-	ImGui::ColorButton("##LegendGoal", ImVec4(255 / 255.0f, 220 / 255.0f, 0.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Goal");
+		ImGui::ColorButton(data.name, ImVec4(data.red / 255.0f, data.green / 255.0f, data.blue / 255.0f, 1.0f), 0, ImVec2(12, 12));
 
-	ImGui::NewLine();
+		ImGui::SameLine();
+		ImGui::Text("%s", data.name);
 
-	// 2段目
-	ImGui::ColorButton("##LegendTreasure", ImVec4(255 / 255.0f, 180 / 255.0f, 50 / 255.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Treasure");
-	ImGui::SameLine();
-
-	ImGui::ColorButton("##LegendTrap", ImVec4(180 / 255.0f, 50 / 255.0f, 255 / 255.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Trap");
-	ImGui::SameLine();
-
-	ImGui::ColorButton("##LegendItem", ImVec4(50 / 255.0f, 255 / 255.0f, 150 / 255.0f, 1.0f), 0, ImVec2(12, 12));
-	ImGui::SameLine();
-	ImGui::Text("Item");
+		// 指定列数ごとに改行
+		if (i % kObjectLegendItemsPerRow != kObjectLegendItemsPerRow - 1 && i < kStageObjectTypeCount - 1) {
+			ImGui::SameLine();
+		}
+	}
 
 	ImGui::Separator();
 }
@@ -430,18 +450,12 @@ void MapEditorController::UpdateSaveControls(MapEditor& mapEditor, int stageNumb
 		saveFailed = false;
 	}
 
-	if (ImGui::Button("Save", ImVec2(-1.0f, 40.0f))) {
+	if (ImGui::Button("Save", ImVec2(-1.0f, kStandardButtonHeight))) {
 
 		// マップを保存
 		bool mapSaved = false;
 
-		if (stageNumber == 1) {
-			mapSaved = mapChipField->SaveMapChipCsv("Resources/blocks.csv");
-		} else if (stageNumber == 2) {
-			mapSaved = mapChipField->SaveMapChipCsv("Resources/blocks2.csv");
-		} else {
-			mapSaved = mapChipField->SaveMapChipCsv("Resources/blocks3.csv");
-		}
+		mapSaved = mapChipField->SaveMapChipCsv(StageMapLoader::GetMapFilePath(stageNumber));
 
 		// 配置データを保存
 		bool placementSaved = dataSaver.Save(stageNumber, placementData);
@@ -457,11 +471,11 @@ void MapEditorController::UpdateSaveControls(MapEditor& mapEditor, int stageNumb
 	}
 
 	if (mapEditor.IsSaveMessageVisible()) {
-		ImGui::TextColored(ImVec4(0.2f, 1.0f, 0.3f, 1.0f), "Saved!");
+		ImGui::TextColored(kSuccessTextColor, "Saved!");
 	}
 
 	if (saveFailed) {
-		ImGui::TextColored(ImVec4(1.0f, 0.2f, 0.2f, 1.0f), "Save Failed!");
+		ImGui::TextColored(kErrorTextColor, "Save Failed!");
 	}
 }
 

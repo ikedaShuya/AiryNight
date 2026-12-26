@@ -29,6 +29,7 @@ bool Enemy::UpdateMovingState(const Player* player) {
 	if (!HasFloorAhead(moveX)) {
 		fallSpeed_ = 0.0f;
 		knockbackVelocity_.x = 0.0f;
+
 		ChangeState(std::make_unique<EnemyFallingState>());
 	}
 

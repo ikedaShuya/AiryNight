@@ -6,6 +6,27 @@
 
 using namespace KamataEngine;
 
+namespace {
+
+// 敵の移動方法を設定する関数
+using EnemyMovementSetupFunction = void (*)(Enemy&);
+
+// 高速追跡
+void SetupSpeedBoostChase(Enemy& enemy) { enemy.SetMovementStrategy(std::make_unique<SpeedBoostMovementDecorator>(std::make_unique<ChaseMovementStrategy>())); }
+
+// 通常巡回
+void SetupPatrol(Enemy& enemy) { enemy.SetMovementStrategy(std::make_unique<PatrolMovementStrategy>()); }
+
+// 敵の移動方法テーブル
+constexpr EnemyMovementSetupFunction kEnemyMovementSetups[] = {
+    SetupSpeedBoostChase,
+    SetupPatrol,
+};
+
+constexpr int kEnemyMovementSetupCount = static_cast<int>(sizeof(kEnemyMovementSetups) / sizeof(kEnemyMovementSetups[0]));
+
+} // namespace
+
 void EnemyManager::Initialize(Model* model, Camera* camera) {
 	model_ = model;
 	camera_ = camera;
@@ -28,8 +49,10 @@ void EnemyManager::Generate(const StagePlacementData& placementData, MapChipFiel
 	int gateEnemyX = -1;
 
 	for (const auto& position : enemyPositions) {
-		if (position.x > static_cast<uint32_t>(gateEnemyX)) {
-			gateEnemyX = static_cast<int>(position.x);
+		int enemyX = static_cast<int>(position.x);
+
+		if (gateEnemyX == -1 || enemyX > gateEnemyX) {
+			gateEnemyX = enemyX;
 		}
 	}
 
@@ -45,15 +68,11 @@ void EnemyManager::Generate(const StagePlacementData& placementData, MapChipFiel
 		enemy->Initialize(model_, camera_, enemyPosition);
 		enemy->SetMapChipField(mapChipField);
 
-		// 敵ごとに移動方法を設定
-		if (enemyIndex % 2 == 0) {
-			// 偶数番目：高速追跡
-			enemy->SetMovementStrategy(std::make_unique<SpeedBoostMovementDecorator>(std::make_unique<ChaseMovementStrategy>()));
-		} else {
-			// 奇数番目：通常巡回
-			enemy->SetMovementStrategy(std::make_unique<PatrolMovementStrategy>());
-		}
+		// テーブルから移動方法を設定
+		int movementIndex = enemyIndex % kEnemyMovementSetupCount;
+		kEnemyMovementSetups[movementIndex](*enemy);
 
+		// 門番を設定
 		if (static_cast<int>(position.x) == gateEnemyX) {
 			gateEnemy_ = enemy.get();
 		}

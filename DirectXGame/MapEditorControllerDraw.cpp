@@ -2,6 +2,7 @@
 #include "MapEditor.h"
 #include "MapEditorController.h"
 #include "StagePlacementData.h"
+#include "StageObjectTypeData.h"
 
 #ifdef USE_IMGUI
 #include <algorithm>
@@ -9,6 +10,70 @@
 #include <imgui.h>
 
 using namespace KamataEngine;
+
+// オブジェクトの描画関数
+using ObjectDrawFunction = void (*)(ImDrawList*, ImVec2, float, float, int, ImU32);
+
+// 円形描画
+void DrawObjectCircle(ImDrawList* drawList, ImVec2 center, float cellSize, float, int, ImU32 color) { drawList->AddCircleFilled(center, cellSize * 0.45f, color); }
+
+// 敵の描画
+void DrawObjectEnemy(ImDrawList* drawList, ImVec2 center, float cellSize, float, int, ImU32 color) {
+	drawList->AddCircleFilled(center, cellSize * 0.45f, color);
+	drawList->AddCircle(center, cellSize * 0.45f, IM_COL32(255, 255, 255, 255), 0, 2.0f);
+}
+
+// ゴールの描画
+void DrawObjectGoal(ImDrawList* drawList, ImVec2 center, float cellSize, float, int, ImU32 color) {
+	drawList->AddRectFilled(ImVec2(center.x - cellSize * 0.45f, center.y - cellSize * 0.45f), ImVec2(center.x + cellSize * 0.45f, center.y + cellSize * 0.45f), color);
+}
+
+// ゲートの描画
+void DrawObjectGate(ImDrawList* drawList, ImVec2 center, float cellSize, float mapStartY, int objectY, ImU32 color) {
+	ImVec2 p1 = {center.x - cellSize * 0.3f, mapStartY + objectY * cellSize};
+	ImVec2 p2 = {center.x + cellSize * 0.3f, mapStartY + (objectY + 2) * cellSize};
+
+	drawList->AddRectFilled(p1, p2, color);
+}
+
+// オブジェクトの種類と描画関数の対応表
+struct ObjectDrawData {
+	StageObjectType type;
+	ObjectDrawFunction drawFunction;
+};
+
+constexpr ObjectDrawData kObjectDrawTable[] = {
+    {StageObjectType::Player,   DrawObjectCircle},
+    {StageObjectType::Enemy,    DrawObjectEnemy },
+    {StageObjectType::Goal,     DrawObjectGoal  },
+    {StageObjectType::Treasure, DrawObjectCircle},
+    {StageObjectType::Trap,     DrawObjectCircle},
+    {StageObjectType::Item,     DrawObjectCircle},
+    {StageObjectType::Gate,     DrawObjectGate  },
+};
+
+// オブジェクトの種類から描画関数を取得
+ObjectDrawFunction GetObjectDrawFunction(StageObjectType type) {
+
+	for (const ObjectDrawData& data : kObjectDrawTable) {
+		if (data.type == type) {
+			return data.drawFunction;
+		}
+	}
+
+	return DrawObjectCircle;
+}
+
+// マップチップの種類と描画色の対応表
+struct MapChipDrawData {
+	MapChipType type;
+	ImU32 color;
+};
+
+constexpr MapChipDrawData kMapChipDrawTable[] = {
+    {MapChipType::kBlock, IM_COL32(90, 130, 190, 255)},
+    {MapChipType::kBlank, IM_COL32(45, 55,  65,  255)},
+};
 
 void MapEditorController::DrawMap(
     MapEditor& mapEditor, StagePlacementData& placementData, MapChipField* mapChipField, int editorMode, int editMapType, bool canEditMap, bool isHovered, int mouseX, int mouseY, float cellSize,
@@ -19,11 +84,17 @@ void MapEditorController::DrawMap(
 
 	// 現在の編集モードを表示
 	if (editorMode == 1) {
-		const char* objectNames[] = {"Player", "Enemy", "Goal", "Treasure", "Trap", "Item", "Gate"};
-
 		int selectedType = mapEditor.GetSelectedObjectType();
 
-		ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "PLACING: %s", objectNames[selectedType]);
+		int objectTypeCount = kStageObjectTypeCount;
+
+		const char* objectName = "Unknown";
+
+		if (selectedType >= 0 && selectedType < objectTypeCount) {
+			objectName = kStageObjectTypeDatas[selectedType].name;
+		}
+
+		ImGui::TextColored(ImVec4(1.0f, 0.8f, 0.3f, 1.0f), "PLACING: %s", objectName);
 	} else {
 		if (editMapType == 0) {
 			ImGui::TextColored(ImVec4(0.7f, 0.8f, 0.9f, 1.0f), "TOOL: EMPTY");
@@ -72,12 +143,17 @@ void MapEditorController::DrawMap(
 			ImVec2 p1 = {mapStart.x + x * cellSize, mapStart.y + y * cellSize};
 			ImVec2 p2 = {p1.x + cellSize, p1.y + cellSize};
 
-			ImU32 color;
+			MapChipType chipType = mapChipField->GetMapChipTypeByIndex(x, y);
 
-			if (mapChipField->GetMapChipTypeByIndex(x, y) == MapChipType::kBlock) {
-				color = IM_COL32(90, 130, 190, 255);
-			} else {
-				color = IM_COL32(45, 55, 65, 255);
+			// 初期色
+			ImU32 color = IM_COL32(45, 55, 65, 255);
+
+			// 対応表から色を取得
+			for (const MapChipDrawData& data : kMapChipDrawTable) {
+				if (data.type == chipType) {
+					color = data.color;
+					break;
+				}
 			}
 
 			drawList->AddRectFilled(p1, p2, color);
@@ -108,52 +184,19 @@ void MapEditorController::DrawMap(
 
 		ImVec2 center = {mapStart.x + (object.x + 0.5f) * cellSize, mapStart.y + (object.y + 0.5f) * cellSize};
 
+		const StageObjectTypeData* objectData = GetStageObjectTypeData(object.type);
+
 		ImU32 color = IM_COL32(255, 255, 255, 255);
 
-		switch (object.type) {
-		case StageObjectType::Player:
-			color = IM_COL32(50, 150, 255, 255);
-			break;
-
-		case StageObjectType::Enemy:
-			color = IM_COL32(255, 70, 70, 255);
-			break;
-
-		case StageObjectType::Goal:
-			color = IM_COL32(255, 220, 0, 255);
-			break;
-
-		case StageObjectType::Treasure:
-			color = IM_COL32(255, 180, 50, 255);
-			break;
-
-		case StageObjectType::Trap:
-			color = IM_COL32(180, 50, 255, 255);
-			break;
-
-		case StageObjectType::Item:
-			color = IM_COL32(50, 255, 150, 255);
-			break;
-
-		case StageObjectType::Gate:
-			color = IM_COL32(180, 200, 220, 255);
-			break;
+		if (objectData != nullptr) {
+			color = IM_COL32(objectData->red, objectData->green, objectData->blue, 255);
 		}
 
-		if (object.type == StageObjectType::Player) {
-			drawList->AddCircleFilled(center, cellSize * 0.45f, color);
-		} else if (object.type == StageObjectType::Enemy) {
-			drawList->AddCircleFilled(center, cellSize * 0.45f, color);
-			drawList->AddCircle(center, cellSize * 0.45f, IM_COL32(255, 255, 255, 255), 0, 2.0f);
-		} else if (object.type == StageObjectType::Goal) {
-			drawList->AddRectFilled(ImVec2(center.x - cellSize * 0.45f, center.y - cellSize * 0.45f), ImVec2(center.x + cellSize * 0.45f, center.y + cellSize * 0.45f), color);
-		} else if (object.type == StageObjectType::Gate) {
-			ImVec2 p1 = {center.x - cellSize * 0.3f, mapStart.y + object.y * cellSize};
-			ImVec2 p2 = {center.x + cellSize * 0.3f, mapStart.y + (object.y + 2) * cellSize};
-			drawList->AddRectFilled(p1, p2, color);
-		} else {
-			drawList->AddCircleFilled(center, cellSize * 0.45f, color);
-		}
+		// 描画関数を取得
+		ObjectDrawFunction drawFunction = GetObjectDrawFunction(object.type);
+
+		// 描画
+		drawFunction(drawList, center, cellSize, mapStart.y, object.y, color);
 	}
 
 	// 配置予定オブジェクトのプレビュー
@@ -163,30 +206,14 @@ void MapEditorController::DrawMap(
 
 		ImVec2 center = {mapStart.x + (mouseX + 0.5f) * cellSize, mapStart.y + (mouseY + 0.5f) * cellSize};
 
+		StageObjectType selectedObjectType = static_cast<StageObjectType>(selectedType);
+
+		const StageObjectTypeData* previewData = GetStageObjectTypeData(selectedObjectType);
+
 		ImU32 previewColor = IM_COL32(255, 255, 255, 120);
 
-		switch (static_cast<StageObjectType>(selectedType)) {
-		case StageObjectType::Player:
-			previewColor = IM_COL32(50, 150, 255, 120);
-			break;
-		case StageObjectType::Enemy:
-			previewColor = IM_COL32(255, 70, 70, 120);
-			break;
-		case StageObjectType::Goal:
-			previewColor = IM_COL32(255, 220, 0, 120);
-			break;
-		case StageObjectType::Treasure:
-			previewColor = IM_COL32(255, 180, 50, 120);
-			break;
-		case StageObjectType::Trap:
-			previewColor = IM_COL32(180, 50, 255, 120);
-			break;
-		case StageObjectType::Item:
-			previewColor = IM_COL32(50, 255, 150, 120);
-			break;
-		case StageObjectType::Gate:
-			previewColor = IM_COL32(180, 200, 220, 120);
-			break;
+		if (previewData != nullptr) {
+			previewColor = IM_COL32(previewData->red, previewData->green, previewData->blue, 120);
 		}
 
 		bool canPlaceObject = mapChipField->GetMapChipTypeByIndex(mouseX, mouseY) == MapChipType::kBlank && !placementData.HasAnyObject(mouseX, mouseY);
@@ -201,27 +228,11 @@ void MapEditorController::DrawMap(
 			previewColor = IM_COL32(255, 50, 50, 150);
 		}
 
-		if (static_cast<StageObjectType>(selectedType) == StageObjectType::Goal) {
+		// 描画関数を取得
+		ObjectDrawFunction drawFunction = GetObjectDrawFunction(selectedObjectType);
 
-			drawList->AddRectFilled(ImVec2(center.x - cellSize * 0.45f, center.y - cellSize * 0.45f), ImVec2(center.x + cellSize * 0.45f, center.y + cellSize * 0.45f), previewColor);
-
-		} else if (static_cast<StageObjectType>(selectedType) == StageObjectType::Enemy) {
-
-			drawList->AddCircleFilled(center, cellSize * 0.45f, previewColor);
-			drawList->AddCircle(center, cellSize * 0.45f, IM_COL32(255, 255, 255, 180), 0, 2.0f);
-
-		} else if (static_cast<StageObjectType>(selectedType) == StageObjectType::Gate) {
-
-			ImVec2 p1 = {center.x - cellSize * 0.3f, mapStart.y + mouseY * cellSize};
-
-			ImVec2 p2 = {center.x + cellSize * 0.3f, mapStart.y + (mouseY + 2) * cellSize};
-
-			drawList->AddRectFilled(p1, p2, previewColor);
-
-		} else {
-
-			drawList->AddCircleFilled(center, cellSize * 0.45f, previewColor);
-		}
+		// プレビューを描画
+		drawFunction(drawList, center, cellSize, mapStart.y, mouseY, previewColor);
 	}
 
 	// 範囲選択中の枠
@@ -256,7 +267,7 @@ void MapEditorController::DrawMap(
 		drawList->AddText(ImVec2(p1.x, p1.y - 18.0f), IM_COL32(255, 220, 0, 255), selectionText);
 
 		drawList->AddRectFilled(p1, p2, IM_COL32(50, 150, 255, 55));
-
+			
 		drawList->AddRect(p1, p2, IM_COL32(50, 180, 255, 255), 0.0f, 0, 3.0f);
 	}
 

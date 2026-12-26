@@ -269,12 +269,7 @@ void GameScene::LoadStageData() {
 #endif
 
 	// ステージの配置データを読み込む
-	stageDataLoader_.LoadFlagPosition(stageNumber_, stagePlacementData_);
-	stageDataLoader_.LoadPlayerPosition(stageNumber_, stagePlacementData_);
-	stageDataLoader_.LoadEnemyPositions(stageNumber_, stagePlacementData_);
-
-	// 共通の配置データを読み込む
-	stageDataLoader_.LoadStageObjects(stageNumber_, stagePlacementData_);
+	stageDataLoader_.LoadStagePlacement(stageNumber_, stagePlacementData_);
 
 	// Gateの配置を読み込む
 	gateOpened_ = !ApplyGatePlacement();
@@ -348,9 +343,10 @@ bool GameScene::UpdateHitStop() {
 // パーティクルと戦闘演出を更新
 void GameScene::UpdateEffects() {
 
-	particleManager_.Update();
-	deathParticleManager_.Update();
-	chargeParticleManager_.Update();
+	for (ParticleManager* manager : particleManagers_) {
+		manager->Update();
+	}
+
 	shockwaveEffect_.Update();
 	dashAfterimage_.Update();
 }
@@ -438,9 +434,10 @@ void GameScene::DrawWorld() {
 // パーティクルと戦闘演出を描画
 void GameScene::DrawEffects() {
 
-	particleManager_.Draw();
-	deathParticleManager_.Draw();
-	chargeParticleManager_.Draw();
+	for (ParticleManager* manager : particleManagers_) {
+		manager->Draw();
+	}
+
 	dashAfterimage_.Draw();
 	shockwaveEffect_.Draw();
 }
@@ -525,9 +522,10 @@ void GameScene::ResetGameResult() {
 // パーティクルと戦闘演出をリセット
 void GameScene::ResetEffects() {
 
-	particleManager_.Clear();
-	deathParticleManager_.Clear();
-	chargeParticleManager_.Clear();
+	for (ParticleManager* manager : particleManagers_) {
+		manager->Clear();
+	}
+
 	dashAfterimage_.Clear();
 	shockwaveEffect_.Reset();
 
@@ -535,7 +533,10 @@ void GameScene::ResetEffects() {
 }
 
 // Gateを配置する
-bool GameScene::ApplyGatePlacement() {
+bool GameScene::ApplyGatePlacement() { return SetGateMapChip(MapChipType::kBlock); }
+
+// Gateのマップチップを設定
+bool GameScene::SetGateMapChip(MapChipType type) {
 
 	bool hasGate = false;
 
@@ -545,8 +546,9 @@ bool GameScene::ApplyGatePlacement() {
 			continue;
 		}
 
-		mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlock);
-		mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlock);
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y, type);
+
+		mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, type);
 
 		hasGate = true;
 	}
@@ -561,15 +563,7 @@ void GameScene::UpdateGate() {
 		return;
 	}
 
-	for (const auto& object : stagePlacementData_.GetObjects()) {
-
-		if (object.type != StageObjectType::Gate) {
-			continue;
-		}
-
-		mapChipField_->SetMapChipTypeByIndex(object.x, object.y, MapChipType::kBlank);
-		mapChipField_->SetMapChipTypeByIndex(object.x, object.y + 1, MapChipType::kBlank);
-	}
+	SetGateMapChip(MapChipType::kBlank);
 
 	// ブロックの表示を更新
 	blockManager_.Generate(mapChipField_.get());

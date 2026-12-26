@@ -421,13 +421,8 @@ bool MapEditorController::UpdateStageSelection(
 
 	blockManager.Generate(mapChipField);
 
-	// 既存の配置データを読み込む
-	dataLoader.LoadFlagPosition(stageNumber, placementData);
-	dataLoader.LoadPlayerPosition(stageNumber, placementData);
-	dataLoader.LoadEnemyPositions(stageNumber, placementData);
-
-	// 共通の配置データを読み込む
-	dataLoader.LoadStageObjects(stageNumber, placementData);
+	// ステージの配置データを読み込む
+	dataLoader.LoadStagePlacement(stageNumber, placementData);
 
 	// ゴールの位置を更新
 	goal.SetPosition(mapChipField->GetMapChipPositionByIndex(placementData.GetFlagX(), placementData.GetFlagY()));

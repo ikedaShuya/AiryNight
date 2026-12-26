@@ -17,7 +17,7 @@ void ClearSceneEffect::Initialize() {
 	for (int i = 0; i < kClearParticleCount; i++) {
 
 		clearParticles_[i].reset(Sprite::Create(particleTexture, {634.0f, 354.0f}));
-		clearParticles_[i]->SetSize({24.0f, 24.0f});
+		clearParticles_[i]->SetSize({kClearParticleSize, kClearParticleSize});
 		clearParticles_[i]->SetColor({1.0f, 0.8f, 0.3f, 0.0f});
 
 		float angle = (2.0f * std::numbers::pi_v<float> * i) / kClearParticleCount;
@@ -55,7 +55,7 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 	}
 
 	// 粒子の移動と消滅
-	if (clearParticlesStarted_ && clearParticleTimer_ < 60) {
+	if (clearParticlesStarted_ && clearParticleTimer_ < kClearParticleFrame) {
 
 		clearParticleTimer_++;
 
@@ -66,8 +66,8 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 
 			clearParticles_[i]->SetPosition({x, y});
 
-			float alpha = 1.0f - static_cast<float>(clearParticleTimer_) / 60.0f;
-			float size = 24.0f * alpha;
+			float alpha = 1.0f - static_cast<float>(clearParticleTimer_) / kClearParticleFrame;
+			float size = kClearParticleSize * alpha;
 
 			clearParticles_[i]->SetSize({size, size});
 			clearParticles_[i]->SetColor({1.0f, 0.8f, 0.3f, alpha});
@@ -75,14 +75,14 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 	}
 
 	// フラッシュ演出
-	if (clearFlashStarted_ && clearFlashTimer_ < 90) {
+	if (clearFlashStarted_ && clearFlashTimer_ < kClearFlashFrame) {
 
 		clearFlashTimer_++;
 
 		float alpha = 0.0f;
 
-		if (clearFlashTimer_ <= 15) {
-			alpha = 1.0f - static_cast<float>(clearFlashTimer_) / 15.0f;
+		if (clearFlashTimer_ <= kClearFlashFadeFrame) {
+			alpha = 1.0f - static_cast<float>(clearFlashTimer_) / kClearFlashFadeFrame;
 		}
 
 		clearFlashSprite_->SetColor({1.0f, 1.0f, 1.0f, alpha});

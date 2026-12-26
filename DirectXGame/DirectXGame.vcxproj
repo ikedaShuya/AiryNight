@@ -351,6 +351,8 @@
     <ClInclude Include="SpeedBoostMovementDecorator.h" />
     <ClInclude Include="StageDataLoader.h" />
     <ClInclude Include="StageMapLoader.h" />
+    <ClInclude Include="StageMapSizeData.h" />
+    <ClInclude Include="StageObjectTypeData.h" />
     <ClInclude Include="StagePlacementData.h" />
     <ClInclude Include="StagePlacementDataSaver.h" />
     <ClInclude Include="TitleScene.h" />

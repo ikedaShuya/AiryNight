@@ -6,6 +6,52 @@
 
 #include <cstdio>
 #include <fstream>
+#include <algorithm>
+
+// レイアウトの初期値データ
+struct LayoutDefaultData {
+	float* target;
+	size_t count;
+	float values[2];
+};
+
+// 保存・読み込みの共通処理
+template<typename Operation> void ClearSceneLayout::ProcessLayout(Operation&& process) {
+
+	process(&clearTitleScale_, 1);
+
+	process(panelPosition_, 2);
+	process(panelSize_, 2);
+
+	process(resultStagePosition_, 2);
+	process(resultStageSize_, 2);
+
+	process(stageNumberPosition_, 2);
+	process(stageNumberSize_, 2);
+
+	process(resultTimePosition_, 2);
+	process(resultTimeSize_, 2);
+
+	for (auto& position : timePosition_) {
+		process(position, 2);
+	}
+
+	process(timeSize_, 2);
+	process(colonPosition_, 2);
+	process(colonPosition2_, 2);
+	process(colonSize_, 2);
+
+	process(resultDefeatedPosition_, 2);
+	process(resultDefeatedSize_, 2);
+
+	for (auto& position : defeatedPosition_) {
+		process(position, 2);
+	}
+
+	process(defeatedSize_, 2);
+	process(pressSpacePosition_, 2);
+	process(pressSpaceSize_, 2);
+}
 
 // レイアウトをファイルに保存
 void ClearSceneLayout::Save() const {
@@ -16,75 +62,13 @@ void ClearSceneLayout::Save() const {
 		return;
 	}
 
-	file << clearTitleScale_ << '\n';
+	auto& layout = const_cast<ClearSceneLayout&>(*this);
 
-	for (int i = 0; i < 2; i++) {
-		file << panelPosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << panelSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << resultStagePosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << resultStageSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << stageNumberPosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << stageNumberSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << resultTimePosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << resultTimeSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 4; i++) {
-		file << timePosition_[i][0] << '\n';
-		file << timePosition_[i][1] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << timeSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << colonPosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << colonPosition2_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << colonSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << resultDefeatedPosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << resultDefeatedSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << defeatedPosition_[i][0] << '\n';
-		file << defeatedPosition_[i][1] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << defeatedSize_[i] << '\n';
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file << pressSpacePosition_[i] << '\n';
-	}
-	for (int i = 0; i < 2; i++) {
-		file << pressSpaceSize_[i] << '\n';
-	}
+	layout.ProcessLayout([&file](const float* values, int count) {
+		for (int i = 0; i < count; i++) {
+			file << values[i] << '\n';
+		}
+	});
 }
 
 // 保存したレイアウトを読み込む
@@ -96,194 +80,158 @@ void ClearSceneLayout::Load() {
 		return;
 	}
 
-	file >> clearTitleScale_;
-
-	for (int i = 0; i < 2; i++) {
-		file >> panelPosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> panelSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> resultStagePosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> resultStageSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> stageNumberPosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> stageNumberSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> resultTimePosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> resultTimeSize_[i];
-	}
-
-	for (int i = 0; i < 4; i++) {
-		file >> timePosition_[i][0];
-		file >> timePosition_[i][1];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> timeSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> colonPosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> colonPosition2_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> colonSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> resultDefeatedPosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> resultDefeatedSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> defeatedPosition_[i][0];
-		file >> defeatedPosition_[i][1];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> defeatedSize_[i];
-	}
-
-	for (int i = 0; i < 2; i++) {
-		file >> pressSpacePosition_[i];
-	}
-	for (int i = 0; i < 2; i++) {
-		file >> pressSpaceSize_[i];
-	}
+	ProcessLayout([&file](float* values, int count) {
+		for (int i = 0; i < count; i++) {
+			file >> values[i];
+		}
+	});
 }
 
 // レイアウトを初期状態に戻す
 void ClearSceneLayout::Reset() {
 
-	clearTitleScale_ = 5.0f;
+	const LayoutDefaultData defaults[] = {
+	    {&clearTitleScale_,       1, {5.0f}          },
 
-	panelPosition_[0] = 390.0f;
-	panelPosition_[1] = 300.0f;
-	panelSize_[0] = 500.0f;
-	panelSize_[1] = 320.0f;
+	    {panelPosition_,          2, {390.0f, 300.0f}},
+	    {panelSize_,              2, {500.0f, 320.0f}},
 
-	resultStagePosition_[0] = 400.0f;
-	resultStagePosition_[1] = 100.0f;
-	resultStageSize_[0] = 160.0f;
-	resultStageSize_[1] = 40.0f;
+	    {resultStagePosition_,    2, {400.0f, 100.0f}},
+	    {resultStageSize_,        2, {160.0f, 40.0f} },
 
-	stageNumberPosition_[0] = 590.0f;
-	stageNumberPosition_[1] = 80.0f;
-	stageNumberSize_[0] = 100.0f;
-	stageNumberSize_[1] = 100.0f;
+	    {stageNumberPosition_,    2, {590.0f, 80.0f} },
+	    {stageNumberSize_,        2, {100.0f, 100.0f}},
 
-	resultTimePosition_[0] = 540.0f;
-	resultTimePosition_[1] = 390.0f;
-	resultTimeSize_[0] = 200.0f;
-	resultTimeSize_[1] = 50.0f;
+	    {resultTimePosition_,     2, {540.0f, 390.0f}},
+	    {resultTimeSize_,         2, {200.0f, 50.0f} },
 
-	timePosition_[0][0] = 480.0f;
-	timePosition_[0][1] = 455.0f;
-	timePosition_[1][0] = 550.0f;
-	timePosition_[1][1] = 455.0f;
-	timePosition_[2][0] = 680.0f;
-	timePosition_[2][1] = 455.0f;
-	timePosition_[3][0] = 750.0f;
-	timePosition_[3][1] = 455.0f;
-	timeSize_[0] = 60.0f;
-	timeSize_[1] = 80.0f;
+	    {timePosition_[0],        2, {480.0f, 455.0f}},
+	    {timePosition_[1],        2, {550.0f, 455.0f}},
+	    {timePosition_[2],        2, {680.0f, 455.0f}},
+	    {timePosition_[3],        2, {750.0f, 455.0f}},
+	    {timeSize_,               2, {60.0f, 80.0f}  },
 
-	colonPosition_[0] = 625.0f;
-	colonPosition_[1] = 480.0f;
-	colonPosition2_[0] = 625.0f;
-	colonPosition2_[1] = 505.0f;
-	colonSize_[0] = 8.0f;
-	colonSize_[1] = 8.0f;
+	    {colonPosition_,          2, {625.0f, 480.0f}},
+	    {colonPosition2_,         2, {625.0f, 505.0f}},
+	    {colonSize_,              2, {8.0f, 8.0f}    },
 
-	resultDefeatedPosition_[0] = 480.0f;
-	resultDefeatedPosition_[1] = 545.0f;
-	resultDefeatedSize_[0] = 320.0f;
-	resultDefeatedSize_[1] = 40.0f;
+	    {resultDefeatedPosition_, 2, {480.0f, 545.0f}},
+	    {resultDefeatedSize_,     2, {320.0f, 40.0f} },
 
-	defeatedPosition_[0][0] = 570.0f;
-	defeatedPosition_[0][1] = 590.0f;
-	defeatedPosition_[1][0] = 640.0f;
-	defeatedPosition_[1][1] = 590.0f;
-	defeatedSize_[0] = 50.0f;
-	defeatedSize_[1] = 50.0f;
+	    {defeatedPosition_[0],    2, {570.0f, 590.0f}},
+	    {defeatedPosition_[1],    2, {640.0f, 590.0f}},
+	    {defeatedSize_,           2, {50.0f, 50.0f}  },
 
-	pressSpacePosition_[0] = 448.0f;
-	pressSpacePosition_[1] = 620.0f;
-	pressSpaceSize_[0] = 384.0f;
-	pressSpaceSize_[1] = 60.0f;
+	    {pressSpacePosition_,     2, {448.0f, 620.0f}},
+	    {pressSpaceSize_,         2, {384.0f, 60.0f} },
+	};
+
+	for (const LayoutDefaultData& data : defaults) {
+		std::copy_n(data.values, data.count, data.target);
+	}
 }
 
 // ImGuiでレイアウトを編集
 void ClearSceneLayout::EditWithImGui() {
 
 #ifdef USE_IMGUI
+
+	// 編集項目データ
+	struct LayoutEditData {
+		const char* label;
+		float* value;
+	};
+
+	// 編集グループデータ
+	struct LayoutGroupData {
+		const char* name;
+		LayoutEditData* items;
+		int itemCount;
+
+		float (*digitPositions)[2];
+		int digitCount;
+		const char* digitLabel;
+
+		ImGuiTreeNodeFlags flags;
+	};
+
+	// パネル
+	LayoutEditData panelItems[] = {
+	    {"Panel Position", panelPosition_},
+	    {"Panel Size",     panelSize_    },
+	};
+
+	// ステージ
+	LayoutEditData stageItems[] = {
+	    {"Stage Text Position",   resultStagePosition_},
+	    {"Stage Text Size",       resultStageSize_    },
+	    {"Stage Number Position", stageNumberPosition_},
+	    {"Stage Number Size",     stageNumberSize_    },
+	};
+
+	// クリアタイム
+	LayoutEditData timeItems[] = {
+	    {"Time Text Position",    resultTimePosition_},
+        {"Time Text Size",        resultTimeSize_    },
+        {"Time Digit Size",       timeSize_          },
+	    {"Colon Position",        colonPosition_     },
+        {"Colon Second Position", colonPosition2_    },
+        {"Colon Size",            colonSize_         },
+	};
+
+	// 敵撃破数
+	LayoutEditData defeatedItems[] = {
+	    {"Defeated Text Position", resultDefeatedPosition_},
+	    {"Defeated Text Size",     resultDefeatedSize_    },
+	    {"Defeated Digit Size",    defeatedSize_          },
+	};
+
+	// PRESS SPACE
+	LayoutEditData pressSpaceItems[] = {
+	    {"Press Space Position", pressSpacePosition_},
+	    {"Press Space Size",     pressSpaceSize_    },
+	};
+
+	// 編集グループ一覧
+	const LayoutGroupData groups[] = {
+	    {"Panel",       panelItems,      2, nullptr,           0,                        nullptr,          ImGuiTreeNodeFlags_DefaultOpen},
+
+	    {"Stage",       stageItems,      4, nullptr,           0,                        nullptr,          ImGuiTreeNodeFlags_DefaultOpen},
+
+	    {"Time",        timeItems,       6, timePosition_,     kTimeDigitCount,          "Time Digit",     ImGuiTreeNodeFlags_DefaultOpen},
+
+	    {"Defeated",    defeatedItems,   3, defeatedPosition_, kDefeatedCountDigitCount, "Defeated Digit", ImGuiTreeNodeFlags_DefaultOpen},
+
+	    {"Press Space", pressSpaceItems, 2, nullptr,           0,                        nullptr,          0                             },
+	};
+
 	ImGui::Begin("ClearScene Result Editor");
 
 	// CLEARモデル
 	ImGui::DragFloat("CLEAR Scale", &clearTitleScale_, 0.05f, 0.1f, 20.0f);
 
-	// リザルト背景パネル
-	if (ImGui::CollapsingHeader("Panel", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::DragFloat2("Panel Position", panelPosition_, 1.0f);
-		ImGui::DragFloat2("Panel Size", panelSize_, 1.0f);
-	}
+	// グループごとに編集項目を表示
+	for (const LayoutGroupData& group : groups) {
 
-	// ステージ表示
-	if (ImGui::CollapsingHeader("Stage", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::DragFloat2("Stage Text Position", resultStagePosition_, 1.0f);
-		ImGui::DragFloat2("Stage Text Size", resultStageSize_, 1.0f);
-
-		ImGui::DragFloat2("Stage Number Position", stageNumberPosition_, 1.0f);
-		ImGui::DragFloat2("Stage Number Size", stageNumberSize_, 1.0f);
-	}
-
-	// クリアタイム表示
-	if (ImGui::CollapsingHeader("Time", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::DragFloat2("Time Text Position", resultTimePosition_, 1.0f);
-		ImGui::DragFloat2("Time Text Size", resultTimeSize_, 1.0f);
-
-		for (int i = 0; i < 4; i++) {
-			char label[32];
-			sprintf_s(label, "Time Digit %d Position", i + 1);
-			ImGui::DragFloat2(label, timePosition_[i], 1.0f);
+		if (!ImGui::CollapsingHeader(group.name, group.flags)) {
+			continue;
 		}
 
-		ImGui::DragFloat2("Time Digit Size", timeSize_, 1.0f);
+		// 通常の編集項目
+		for (int i = 0; i < group.itemCount; i++) {
+			const LayoutEditData& item = group.items[i];
 
-		ImGui::DragFloat2("Colon Position", colonPosition_, 1.0f);
-		ImGui::DragFloat2("Colon Second Position", colonPosition2_, 1.0f);
-		ImGui::DragFloat2("Colon Size", colonSize_, 1.0f);
-	}
+			ImGui::DragFloat2(item.label, item.value, 1.0f);
+		}
 
-	// 敵撃破数表示
-	if (ImGui::CollapsingHeader("Defeated", ImGuiTreeNodeFlags_DefaultOpen)) {
-		ImGui::DragFloat2("Defeated Text Position", resultDefeatedPosition_, 1.0f);
-		ImGui::DragFloat2("Defeated Text Size", resultDefeatedSize_, 1.0f);
+		// 数字の表示位置
+		for (int i = 0; i < group.digitCount; i++) {
+			char label[64];
 
-		ImGui::DragFloat2("Defeated Digit 1 Position", defeatedPosition_[0], 1.0f);
-		ImGui::DragFloat2("Defeated Digit 2 Position", defeatedPosition_[1], 1.0f);
-		ImGui::DragFloat2("Defeated Digit Size", defeatedSize_, 1.0f);
-	}
+			sprintf_s(label, "%s %d Position", group.digitLabel, i + 1);
 
-	// PRESS SPACE
-	if (ImGui::CollapsingHeader("Press Space")) {
-		ImGui::DragFloat2("Press Space Position", pressSpacePosition_, 1.0f);
-		ImGui::DragFloat2("Press Space Size", pressSpaceSize_, 1.0f);
+			ImGui::DragFloat2(label, group.digitPositions[i], 1.0f);
+		}
 	}
 
 	// レイアウト保存・読み込み
@@ -309,3 +257,5 @@ void ClearSceneLayout::EditWithImGui() {
 
 #endif
 }
+
+ClearSceneLayout::ClearSceneLayout() { Reset(); }

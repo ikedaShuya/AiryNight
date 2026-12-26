@@ -2,6 +2,62 @@
 
 using namespace KamataEngine;
 
+// クリアタイムと獲得スコアの対応表
+struct TimeScoreData {
+	int timeLimit;
+	int score;
+};
+
+constexpr TimeScoreData kTimeScoreTable[] = {
+    {7200,  200},
+    {10800, 150},
+    {14400, 100},
+};
+
+// スコア配点データ
+struct ScorePointData {
+	int goalScore;
+	int enemyMaxScore;
+	int hpMaxScore;
+	int hpMaxValue;
+	int defaultTimeScore;
+};
+
+constexpr ScorePointData kScorePointData = {
+    300, // ゴール到達
+    250, // 敵撃破
+    250, // 残りHP
+    20,  // 最大HP
+    50,  // 基本タイムスコア
+};
+
+// ランク判定データ
+struct RankData {
+	int scoreThreshold;
+	char rank;
+	const char* description;
+};
+
+// ランク判定テーブル
+constexpr RankData kRankTable[] = {
+    {900, 'S', "Excellent"},
+    {750, 'A', "Great"    },
+    {500, 'B', "Good"     },
+    {0,   'C', "Clear"    },
+};
+
+// ステージ番号とカウントダウン画像の対応表
+struct StageTextureData {
+	int stageNumber;
+	const char* textureFileName;
+};
+
+constexpr StageTextureData kStageTextureTable[] = {
+    {1, "countdown_1.png"},
+    {2, "countdown_2.png"},
+    {3, "countdown_3.png"},
+};
+
 // クリア演出状態
 void ClearSceneEffectState::Update(ClearScene& clearScene) {
 
@@ -54,19 +110,14 @@ void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCou
 	skyDome_ = std::make_unique<SkyDome>();
 	skyDome_->Initialize(modelSkyDome_.get(), &camera_);
 
-	// ステージ番号に対応した画像を選択
+	// ステージ番号から画像を取得
 	const char* textureFileName = "countdown_0.png";
 
-	switch (stageNumber_) {
-	case 1:
-		textureFileName = "countdown_1.png";
-		break;
-	case 2:
-		textureFileName = "countdown_2.png";
-		break;
-	case 3:
-		textureFileName = "countdown_3.png";
-		break;
+	for (const StageTextureData& data : kStageTextureTable) {
+		if (data.stageNumber == stageNumber_) {
+			textureFileName = data.textureFileName;
+			break;
+		}
 	}
 
 	// エフェクトを基底クラスのポインタに登録
@@ -88,42 +139,44 @@ void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCou
 
 void ClearScene::CalculateScore() {
 
-	int goalScore = 300;
-	int enemyScore = 0;
-	int hpScore = 0;
-	int timeScore = 0;
+	// ゴール到達スコア
+	const int goalScore = kScorePointData.goalScore;
 
-	// 敵の撃破率（最大250点）
+	// 敵の撃破率によるスコア
+	int enemyScore = kScorePointData.enemyMaxScore;
+
 	if (totalEnemyCount_ > 0) {
-		enemyScore = defeatedEnemyCount_ * 250 / totalEnemyCount_;
-	} else {
-		enemyScore = 250;
+		enemyScore = defeatedEnemyCount_ * kScorePointData.enemyMaxScore / totalEnemyCount_;
 	}
 
-	if (enemyScore > 250) {
-		enemyScore = 250;
+	if (enemyScore < 0) {
+		enemyScore = 0;
 	}
 
-	// 残りHP（最大250点）
-	hpScore = remainingHp_ * 250 / 20;
+	if (enemyScore > kScorePointData.enemyMaxScore) {
+		enemyScore = kScorePointData.enemyMaxScore;
+	}
+
+	// 残りHPによるスコア
+	int hpScore = remainingHp_ * kScorePointData.hpMaxScore / kScorePointData.hpMaxValue;
 
 	if (hpScore < 0) {
 		hpScore = 0;
 	}
 
-	if (hpScore > 250) {
-		hpScore = 250;
+	if (hpScore > kScorePointData.hpMaxScore) {
+		hpScore = kScorePointData.hpMaxScore;
 	}
 
-	// クリアタイム（最大200点）
-	if (playTimer_ <= 7200) {
-		timeScore = 200;
-	} else if (playTimer_ <= 10800) {
-		timeScore = 150;
-	} else if (playTimer_ <= 14400) {
-		timeScore = 100;
-	} else {
-		timeScore = 50;
+	// クリアタイムによるスコア
+	int timeScore = kScorePointData.defaultTimeScore;
+
+	for (const TimeScoreData& data : kTimeScoreTable) {
+
+		if (playTimer_ <= data.timeLimit) {
+			timeScore = data.score;
+			break;
+		}
 	}
 
 	// 合計スコア
@@ -132,14 +185,18 @@ void ClearScene::CalculateScore() {
 
 void ClearScene::DetermineRank() {
 
-	if (score_ >= 900) {
-		rank_ = 'S';
-	} else if (score_ >= 750) {
-		rank_ = 'A';
-	} else if (score_ >= 500) {
-		rank_ = 'B';
-	} else {
-		rank_ = 'C';
+	// 初期ランク
+	rank_ = 'C';
+	rankDescription_ = "Clear";
+
+	// スコアからランクを判定
+	for (const RankData& data : kRankTable) {
+
+		if (score_ >= data.scoreThreshold) {
+			rank_ = data.rank;
+			rankDescription_ = data.description;
+			break;
+		}
 	}
 }
 
@@ -179,29 +236,37 @@ void ClearScene::OnDraw() {
 	// エフェクトの描画
 	effect_->Draw();
 
-	resultPanelSprite_->Draw();
+	// リザルト画面の描画データ
+	Sprite* resultSprites[] = {
+	    resultPanelSprite_.get(), stageNumberSprite_.get(),
 
-	stageNumberSprite_->Draw();
+	    resultStageSprite_.get(), resultTimeSprite_.get(),  resultDefeatedSprite_.get(), pressSpaceSprite_.get(),
+	};
 
-	// リザルト項目名を描画
-	resultStageSprite_->Draw();
-	resultTimeSprite_->Draw();
-	resultDefeatedSprite_->Draw();
-	pressSpaceSprite_->Draw();
+	// リザルト画面の描画
+	for (Sprite* sprite : resultSprites) {
+		sprite->Draw();
+	}
 
 	// プレイ時間の数字を描画
-	for (int i = 0; i < 4; i++) {
+	for (int i = 0; i < kTimeDigitCount; i++) {
 		timeSprites_[i]->Draw();
 	}
 
 	// 敵の撃破数を描画
-	for (int i = 0; i < 2; i++) {
+	for (int i = 0; i < kDefeatedCountDigitCount; i++) {
 		defeatedCountSprites_[i]->Draw();
 	}
 
-	// コロンを描画
-	timeColonSprite_->Draw();
-	timeColonDot2Sprite_->Draw();
+	// コロンの描画データ
+	Sprite* colonSprites[] = {
+	    timeColonSprite_.get(),
+	    timeColonDot2Sprite_.get(),
+	};
+
+	for (Sprite* sprite : colonSprites) {
+		sprite->Draw();
+	}
 
 	Sprite::PostDraw();
 }

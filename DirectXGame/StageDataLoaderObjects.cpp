@@ -1,4 +1,5 @@
 #include "StageDataLoader.h"
+#include "StageObjectTypeData.h"
 #include <fstream>
 #include <sstream>
 #include <string>
@@ -26,30 +27,33 @@ void StageDataLoader::LoadStageObjects(int stageNumber, StagePlacementData& plac
 		int y;
 		char comma;
 
-		// 種類を読み込む
 		if (!std::getline(lineStream, typeName, ',')) {
 			continue;
 		}
 
-		// X座標とY座標を読み込む
 		if (!(lineStream >> x >> comma >> y) || comma != ',') {
 			continue;
 		}
 
-		if (typeName == "Player") {
-			placementData.AddObject(StageObjectType::Player, x, y);
-		} else if (typeName == "Enemy") {
-			placementData.AddObject(StageObjectType::Enemy, x, y);
-		} else if (typeName == "Goal") {
-			placementData.AddObject(StageObjectType::Goal, x, y);
-		} else if (typeName == "Treasure") {
-			placementData.AddObject(StageObjectType::Treasure, x, y);
-		} else if (typeName == "Trap") {
-			placementData.AddObject(StageObjectType::Trap, x, y);
-		} else if (typeName == "Item") {
-			placementData.AddObject(StageObjectType::Item, x, y);
-		} else if (typeName == "Gate") {
-			placementData.AddObject(StageObjectType::Gate, x, y);
+		StageObjectType type;
+
+		if (TryGetStageObjectType(typeName, type)) {
+			placementData.AddObject(type, x, y);
 		}
 	}
+}
+
+// ステージの配置を読み込む
+void StageDataLoader::LoadStagePlacement(int stageNumber, StagePlacementData& placementData) {
+
+	// 前のステージの配置を残さない
+	placementData.ClearObjects();
+
+	// 旧CSVから初期配置を読み込む
+	LoadFlagPosition(stageNumber, placementData);
+	LoadPlayerPosition(stageNumber, placementData);
+	LoadEnemyPositions(stageNumber, placementData);
+
+	// 共通CSVがあれば、旧CSVの配置を上書きする
+	LoadStageObjects(stageNumber, placementData);
 }

@@ -90,6 +90,9 @@ private:
 	// ゲート配置
 	bool ApplyGatePlacement();
 
+	// Gateのマップチップを設定
+	bool SetGateMapChip(MapChipType type);
+
 	// 衝突・ゲーム進行
 	void HandleCollisions();
 	bool CheckGameEnd();
@@ -156,6 +159,9 @@ private:
 	ParticleManager particleManager_;
 	ParticleManager deathParticleManager_;
 	ParticleManager chargeParticleManager_;
+
+	ParticleManager* particleManagers_[3] = {&particleManager_, &deathParticleManager_, &chargeParticleManager_};
+
 	DashAfterimage dashAfterimage_;
 	KamataEngine::Model* modelParticle_ = nullptr;
 

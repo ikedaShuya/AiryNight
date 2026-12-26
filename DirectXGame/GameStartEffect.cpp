@@ -98,21 +98,26 @@ void GameStartEffect::Restart() {
 
 // 描画
 void GameStartEffect::Draw() {
-	switch (countdownNumber_) {
-	case 3:
-		countdown3Sprite_->Draw();
-		break;
-	case 2:
-		countdown2Sprite_->Draw();
-		break;
-	case 1:
-		countdown1Sprite_->Draw();
-		break;
-	case 4:
-		countdownGoSprite_->Draw();
-		break;
-	default:
-		break;
+
+	// カウントダウン番号とスプライトの対応表
+	struct CountdownSpriteData {
+		int number;
+		KamataEngine::Sprite* sprite;
+	};
+
+	const CountdownSpriteData countdownSprites[] = {
+	    {3, countdown3Sprite_.get() },
+	    {2, countdown2Sprite_.get() },
+	    {1, countdown1Sprite_.get() },
+	    {4, countdownGoSprite_.get()},
+	};
+
+	// 対応するスプライトを描画
+	for (const CountdownSpriteData& data : countdownSprites) {
+		if (countdownNumber_ == data.number) {
+			data.sprite->Draw();
+			break;
+		}
 	}
 }
 

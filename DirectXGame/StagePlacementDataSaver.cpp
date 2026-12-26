@@ -1,4 +1,5 @@
 #include "StagePlacementDataSaver.h"
+#include "StageObjectTypeData.h"
 #include <Windows.h>
 #include <fstream>
 #include <string>
@@ -57,36 +58,10 @@ bool StagePlacementDataSaver::Save(int stageNumber, const StagePlacementData& pl
 
 	for (const StagePlacementData::ObjectPosition& object : placementData.GetObjects()) {
 
-		std::string typeName;
+		const char* typeName = GetStageObjectTypeName(object.type);
 
-		switch (object.type) {
-		case StageObjectType::Player:
-			typeName = "Player";
-			break;
-
-		case StageObjectType::Enemy:
-			typeName = "Enemy";
-			break;
-
-		case StageObjectType::Goal:
-			typeName = "Goal";
-			break;
-
-		case StageObjectType::Treasure:
-			typeName = "Treasure";
-			break;
-
-		case StageObjectType::Trap:
-			typeName = "Trap";
-			break;
-
-		case StageObjectType::Item:
-			typeName = "Item";
-			break;
-
-		case StageObjectType::Gate:
-			typeName = "Gate";
-			break;
+		if (typeName == nullptr) {
+			continue;
 		}
 
 		objectFile << typeName << "," << object.x << "," << object.y << "\n";

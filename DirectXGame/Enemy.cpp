@@ -8,25 +8,31 @@ using namespace KamataEngine;
 
 void Enemy::Initialize(Model* model, Camera* camera, const Vector3& position) {
 
-	// NULLポインタチェック
 	assert(model);
 	assert(camera);
 
 	model_ = model;
 	camera_ = camera;
 
-	// ワールド変換の初期化
+	// ワールド変換
 	worldTransform_.Initialize();
 	worldTransform_.translation_ = position;
 	worldTransform_.rotation_.y = std::numbers::pi_v<float> * 3.0f / 2.0f;
 
-	// 速度を設定する
+	// 移動・落下
 	velocity_ = {-GetParameters().walkSpeed, 0, 0};
+	isFalling_ = false;
+	fallSpeed_ = 0.0f;
 
+	// HP・ダメージ
 	hp_ = GetParameters().maxHp;
+	isDead_ = false;
+	invincibleTimer_ = 0;
+	knockbackVelocity_ = {0, 0, 0};
 
+	// アニメーション・状態管理
 	walkTimer_ = 0.0f;
-
+	stateTimer_ = 0.0f;
 	state_ = std::make_unique<EnemyMovingState>();
 }
 
@@ -124,11 +130,11 @@ bool Enemy::OnHit(const Player* player, int damage, bool isChargedAttack) {
 	float knockbackPower = GetParameters().knockbackPower;
 
 	if (player->GetAttackComboStep() == 3) {
-		knockbackPower *= 2.0f;
+		knockbackPower *= GetParameters().comboFinishKnockbackMultiplier;
 	}
 
 	if (isChargedAttack) {
-		knockbackPower *= 2.5f;
+		knockbackPower *= GetParameters().chargedKnockbackMultiplier;
 	}
 
 	knockbackVelocity_.x = dir * knockbackPower;

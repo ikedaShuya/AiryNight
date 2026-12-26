@@ -40,6 +40,8 @@ struct EnemyParameters {
 	float knockbackAttenuation = 0.85f;
 	float knockbackPower = 0.25f;
 	float knockbackTurnThreshold = 0.01f;
+	float comboFinishKnockbackMultiplier = 2.0f;
+	float chargedKnockbackMultiplier = 2.5f;
 
 	// 待機・移動アニメーション
 	float baseAngle = -1.5f;
@@ -158,7 +160,7 @@ private:
 	// ============================
 
 	// ワールド・モデル・カメラ
-	KamataEngine::WorldTransform worldTransform_;
+	KamataEngine::WorldTransform worldTransform_{};
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;
 	MapChipField* mapChipField_ = nullptr;
@@ -176,7 +178,7 @@ private:
 	bool isFalling_ = false;
 	float fallSpeed_ = 0.0f;
 
-	// HP・ダメージ
+	// HP・ダメージ	
 	int hp_ = 3;
 	bool isDead_ = false;
 	int invincibleTimer_ = 0;
