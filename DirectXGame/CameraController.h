@@ -42,7 +42,7 @@ public:
 		float top = 1.0f;    // 上端
 	};
 
-	void SetMovableArea(Rect area) { movableArea_ = area; }
+	void SetMovableArea(const Rect& area) { movableArea_ = area; }
 	void SetMovableAreaByMapSize(uint32_t mapWidth, uint32_t mapHeight);
 
 	// カメラ移動範囲取得
