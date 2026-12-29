@@ -6,11 +6,11 @@
 #include "MapEditor.h"
 #include "MapEditorController.h"
 #include "Player.h"
+#include "StageMapLoader.h"
+#include "StageMapSizeData.h"
+#include "StageObjectTypeData.h"
 #include "StagePlacementData.h"
 #include "StagePlacementDataSaver.h"
-#include "StageMapLoader.h"
-#include "StageObjectTypeData.h"
-#include "StageMapSizeData.h"
 
 #ifdef USE_IMGUI
 #include <imgui.h>
@@ -73,6 +73,25 @@ constexpr EditorModeData kEditorModes[] = {
 };
 
 constexpr int kEditorModeCount = sizeof(kEditorModes) / sizeof(kEditorModes[0]);
+
+// 選択ボタンを描画
+void DrawSelectionButton(const char* name, int value, int& selectedValue, float buttonWidth, float buttonHeight) {
+
+	bool isSelected = selectedValue == value;
+
+	if (isSelected) {
+		ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
+	}
+
+	if (ImGui::Button(name, ImVec2(buttonWidth, buttonHeight))) {
+		selectedValue = value;
+	}
+
+	if (isSelected) {
+		ImGui::PopStyleColor();
+	}
+}
+
 } // namespace
 
 using namespace KamataEngine;
@@ -174,19 +193,7 @@ void MapEditorController::UpdateEditorMode(MapEditor& mapEditor, int& editorMode
 	// モード選択ボタン
 	for (int i = 0; i < kEditorModeCount; i++) {
 
-		bool isSelected = editorMode == kEditorModes[i].mode;
-
-		if (isSelected) {
-			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
-		}
-
-		if (ImGui::Button(kEditorModes[i].name, ImVec2(modeButtonWidth, kCompactButtonHeight))) {
-			editorMode = kEditorModes[i].mode;
-		}
-
-		if (isSelected) {
-			ImGui::PopStyleColor();
-		}
+		DrawSelectionButton(kEditorModes[i].name, kEditorModes[i].mode, editorMode, modeButtonWidth, kCompactButtonHeight);
 
 		if (i < kEditorModeCount - 1) {
 			ImGui::SameLine();
@@ -208,21 +215,8 @@ void MapEditorController::UpdateObjectType(MapEditor& mapEditor) {
 
 	for (int i = 0; i < kStageObjectTypeCount; i++) {
 
-		bool isSelected = selectedObjectType == i;
+		DrawSelectionButton(kStageObjectTypeDatas[i].name, i, selectedObjectType, objectButtonWidth, kStandardButtonHeight);
 
-		if (isSelected) {
-			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
-		}
-
-		if (ImGui::Button(kStageObjectTypeDatas[i].name, ImVec2(objectButtonWidth, kStandardButtonHeight))) {
-			selectedObjectType = i;
-		}
-
-		if (isSelected) {
-			ImGui::PopStyleColor();
-		}
-
-		// 指定列数ごとに改行
 		if (i % kSelectionButtonsPerRow != kSelectionButtonsPerRow - 1 && i < kStageObjectTypeCount - 1) {
 			ImGui::SameLine();
 		}
@@ -241,19 +235,7 @@ void MapEditorController::UpdateToolSelection(MapEditor& mapEditor, int& editMap
 
 	for (int i = 0; i < kToolCount; i++) {
 
-		bool isSelected = editMapType == kToolDatas[i].type;
-
-		if (isSelected) {
-			ImGui::PushStyleColor(ImGuiCol_Button, kSelectedButtonColor);
-		}
-
-		if (ImGui::Button(kToolDatas[i].name, ImVec2(toolButtonWidth, kStandardButtonHeight))) {
-			editMapType = kToolDatas[i].type;
-		}
-
-		if (isSelected) {
-			ImGui::PopStyleColor();
-		}
+		DrawSelectionButton(kToolDatas[i].name, kToolDatas[i].type, editMapType, toolButtonWidth, kStandardButtonHeight);
 
 		if (i % kSelectionButtonsPerRow != kSelectionButtonsPerRow - 1 && i < kToolCount - 1) {
 			ImGui::SameLine();
@@ -344,21 +326,31 @@ void MapEditorController::ApplyMapSize(
 
 	placementData.ClearObjects();
 
+	// マップ座標を新しいサイズに合わせて変換
+	auto convertPosition = [](int oldPosition, uint32_t oldSize, int newSize) {
+		int newPosition = 0;
+
+		if (oldSize > 1) {
+			newPosition = (oldPosition * (newSize - 1) + static_cast<int>((oldSize - 1) / 2)) / static_cast<int>(oldSize - 1);
+		}
+
+		newPosition = (std::max)(0, (std::min)(newPosition, newSize - 1));
+
+		return newPosition;
+	};
+
+	// 距離の絶対値を計算
+	auto getAbsoluteDistance = [](int distance) {
+		if (distance < 0) {
+			distance = -distance;
+		}
+		return distance;
+	};
+
 	for (const StagePlacementData::ObjectPosition& object : objects) {
 
-		int newX = 0;
-		int newY = 0;
-
-		if (oldWidth > 1) {
-			newX = (object.x * (mapWidthInput - 1) + static_cast<int>((oldWidth - 1) / 2)) / static_cast<int>(oldWidth - 1);
-		}
-
-		if (oldHeight > 1) {
-			newY = (object.y * (mapHeightInput - 1) + static_cast<int>((oldHeight - 1) / 2)) / static_cast<int>(oldHeight - 1);
-		}
-
-		newX = (std::max)(0, (std::min)(newX, mapWidthInput - 1));
-		newY = (std::max)(0, (std::min)(newY, mapHeightInput - 1));
+		int newX = convertPosition(object.x, oldWidth, mapWidthInput);
+		int newY = convertPosition(object.y, oldHeight, mapHeightInput);
 
 		int bestX = -1;
 		int bestY = -1;
@@ -375,15 +367,9 @@ void MapEditorController::ApplyMapSize(
 					continue;
 				}
 
-				int distanceX = x - newX;
-				if (distanceX < 0) {
-					distanceX = -distanceX;
-				}
+				int distanceX = getAbsoluteDistance(x - newX);
 
-				int distanceY = y - newY;
-				if (distanceY < 0) {
-					distanceY = -distanceY;
-				}
+				int distanceY = getAbsoluteDistance(y - newY);
 
 				int distance = distanceX + distanceY;
 

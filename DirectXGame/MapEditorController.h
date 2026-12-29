@@ -29,6 +29,10 @@ public:
 	    Player* player, MapChipField* mapChipField, CameraController* cameraController, CollisionManager& collisionManager);
 
 private:
+
+	// オブジェクトを配置できるか判定
+	static bool CanPlaceObject(int selectedObjectType, int x, int y, StagePlacementData& placementData, MapChipField* mapChipField);
+
 	bool UpdatePlayerDebug(Player* player);
 
 	void UpdateEnemyDebug(EnemyManager& enemyManager);

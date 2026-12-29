@@ -139,21 +139,23 @@ bool MapEditorController::Update(
 
 			ImVec2 mousePosition = ImGui::GetIO().MousePos;
 
-			int mouseX = static_cast<int>((mousePosition.x - mapStart.x) / cellSize);
-			int mouseY = static_cast<int>((mousePosition.y - mapStart.y) / cellSize);
+			// マウス座標をマス番号に変換し、マップ内に収める
+			auto GetMouseCell = [cellSize](float mouse, float start, int cellCount) {
+				int index = static_cast<int>((mouse - start) / cellSize);
 
-			if (mouseX < 0) {
-				mouseX = 0;
-			}
-			if (mouseX >= static_cast<int>(mapChipField->GetNumBlockHorizontal())) {
-				mouseX = static_cast<int>(mapChipField->GetNumBlockHorizontal()) - 1;
-			}
-			if (mouseY < 0) {
-				mouseY = 0;
-			}
-			if (mouseY >= static_cast<int>(mapChipField->GetNumBlockVertical())) {
-				mouseY = static_cast<int>(mapChipField->GetNumBlockVertical()) - 1;
-			}
+				if (index < 0) {
+					index = 0;
+				}
+				if (index >= cellCount) {
+					index = cellCount - 1;
+				}
+
+				return index;
+			};
+
+			int mouseX = GetMouseCell(mousePosition.x, mapStart.x, static_cast<int>(mapChipField->GetNumBlockHorizontal()));
+
+			int mouseY = GetMouseCell(mousePosition.y, mapStart.y, static_cast<int>(mapChipField->GetNumBlockVertical()));
 
 			// オブジェクト配置・削除
 			if (editorMode == 1) {
@@ -213,6 +215,30 @@ bool MapEditorController::Update(
 	return changed;
 }
 
+// オブジェクトを配置できるか判定
+bool MapEditorController::CanPlaceObject(int selectedObjectType, int x, int y, StagePlacementData& placementData, MapChipField* mapChipField) {
+
+	if (mapChipField->GetMapChipTypeByIndex(x, y) != MapChipType::kBlank || placementData.HasAnyObject(x, y)) {
+		return false;
+	}
+
+	StageObjectType type = static_cast<StageObjectType>(selectedObjectType);
+
+	// ゲートは縦2マス必要
+	if (type == StageObjectType::Gate) {
+
+		if (y + 1 >= static_cast<int>(mapChipField->GetNumBlockVertical())) {
+			return false;
+		}
+
+		if (mapChipField->GetMapChipTypeByIndex(x, y + 1) != MapChipType::kBlank || placementData.HasAnyObject(x, y + 1)) {
+			return false;
+		}
+	}
+
+	return true;
+}
+
 bool MapEditorController::UpdateObjectPlacement(
     bool canEditMap, int mouseX, int mouseY, int selectedObjectType, StagePlacementData& placementData, MapChipField* mapChipField, Player* player, CameraController* cameraController, Goal& goal,
     EnemyManager& enemyManager) {
@@ -221,58 +247,8 @@ bool MapEditorController::UpdateObjectPlacement(
 
 	StageObjectType type = static_cast<StageObjectType>(selectedObjectType);
 
-	// 左クリックで配置
-	if (canEditMap && ImGui::IsMouseClicked(0)) {
-
-		// ブロックがあるマス、または別のオブジェクトがあるマスには配置しない
-		bool canPlace = mapChipField->GetMapChipTypeByIndex(mouseX, mouseY) == MapChipType::kBlank && !placementData.HasAnyObject(mouseX, mouseY);
-
-		if (type == StageObjectType::Gate) {
-			canPlace = canPlace && mouseY + 1 < static_cast<int>(mapChipField->GetNumBlockVertical()) && mapChipField->GetMapChipTypeByIndex(mouseX, mouseY + 1) == MapChipType::kBlank &&
-			           !placementData.HasAnyObject(mouseX, mouseY + 1);
-		}
-
-		if (canPlace) {
-
-			if (type == StageObjectType::Player) {
-
-				placementData.SetPlayerPosition(mouseX, mouseY);
-
-				Vector3 position = mapChipField->GetMapChipPositionByIndex(mouseX, mouseY);
-				player->SetPosition(position);
-				cameraController->Reset();
-
-			} else if (type == StageObjectType::Goal) {
-
-				placementData.SetFlagPosition(mouseX, mouseY);
-
-				Vector3 position = mapChipField->GetMapChipPositionByIndex(mouseX, mouseY);
-				goal.SetPosition(position);
-
-			} else {
-
-				placementData.AddObject(type, mouseX, mouseY);
-
-				if (type == StageObjectType::Enemy) {
-					enemyManager.Generate(placementData, mapChipField);
-				}
-			}
-
-			changed = true;
-		}
-	}
-
-	// 右クリックで削除
-	if (canEditMap && ImGui::IsMouseClicked(1)) {
-
-		bool hadObject = placementData.HasAnyObject(mouseX, mouseY);
-
-		placementData.RemoveObject(type, mouseX, mouseY);
-
-		if (hadObject) {
-			changed = true;
-		}
-
+	// 配置データに合わせてオブジェクトを更新
+	auto UpdatePlacedObject = [&]() {
 		if (type == StageObjectType::Player) {
 
 			Vector3 position = mapChipField->GetMapChipPositionByIndex(placementData.GetPlayerX(), placementData.GetPlayerY());
@@ -290,16 +266,82 @@ bool MapEditorController::UpdateObjectPlacement(
 
 			enemyManager.Generate(placementData, mapChipField);
 		}
+	};
+
+	// 左クリックで配置
+	if (canEditMap && ImGui::IsMouseClicked(0)) {
+
+		bool canPlace = CanPlaceObject(selectedObjectType, mouseX, mouseY, placementData, mapChipField);
+
+		if (canPlace) {
+
+			if (type == StageObjectType::Player) {
+				placementData.SetPlayerPosition(mouseX, mouseY);
+
+			} else if (type == StageObjectType::Goal) {
+				placementData.SetFlagPosition(mouseX, mouseY);
+
+			} else {
+				placementData.AddObject(type, mouseX, mouseY);
+			}
+
+			UpdatePlacedObject();
+
+			changed = true;
+		}
+	}
+
+	// 右クリックで削除
+	if (canEditMap && ImGui::IsMouseClicked(1)) {
+
+		bool hadObject = placementData.HasAnyObject(mouseX, mouseY);
+
+		placementData.RemoveObject(type, mouseX, mouseY);
+
+		if (hadObject) {
+			changed = true;
+		}
+
+		UpdatePlacedObject();
 	}
 
 	return changed;
 }
+
+namespace {
+
+// マップチップを変更
+bool ChangeMapChip(int x, int y, MapChipType type, StagePlacementData& placementData, MapChipField* mapChipField) {
+
+	// オブジェクトがあるマスにはブロックを配置しない
+	if (type == MapChipType::kBlock && placementData.HasAnyObject(x, y)) {
+		return false;
+	}
+
+	// 同じ種類なら変更しない
+	if (mapChipField->GetMapChipTypeByIndex(x, y) == type) {
+		return false;
+	}
+
+	mapChipField->SetMapChipTypeByIndex(x, y, type);
+
+	return true;
+}
+
+} // namespace
 
 bool MapEditorController::UpdateMapEditing(
     MapEditor& mapEditor, bool canEditMap, int mouseX, int mouseY, int editMapType, StagePlacementData& placementData, MapChipField* mapChipField, BlockManager& blockManager,
     bool& needsBlockGenerate) {
 
 	bool changed = false;
+
+	// 編集するマップチップの種類を取得
+	MapChipType type = MapChipType::kBlank;
+
+	if (editMapType == 1) {
+		type = MapChipType::kBlock;
+	}
 
 	if (mapEditor.IsRangeSelectMode()) {
 
@@ -316,44 +358,21 @@ bool MapEditorController::UpdateMapEditing(
 
 			mapEditor.SetRangeEnd(mouseX, mouseY);
 
-			int minX = mapEditor.GetRangeStartX();
-			int maxX = mapEditor.GetRangeEndX();
-			int minY = mapEditor.GetRangeStartY();
-			int maxY = mapEditor.GetRangeEndY();
+			const auto bounds = mapEditor.GetRangeBounds();
 
-			if (minX > maxX) {
-				int temp = minX;
-				minX = maxX;
-				maxX = temp;
-			}
-
-			if (minY > maxY) {
-				int temp = minY;
-				minY = maxY;
-				maxY = temp;
-			}
-
-			MapChipType type = MapChipType::kBlank;
-
-			if (editMapType == 1) {
-				type = MapChipType::kBlock;
-			}
+			int minX = bounds.minX;
+			int maxX = bounds.maxX;
+			int minY = bounds.minY;
+			int maxY = bounds.maxY;
 
 			bool mapChanged = false;
 
 			for (int y = minY; y <= maxY; y++) {
 				for (int x = minX; x <= maxX; x++) {
 
-					if (type == MapChipType::kBlock && placementData.HasAnyObject(x, y)) {
-						continue;
+					if (ChangeMapChip(x, y, type, placementData, mapChipField)) {
+						mapChanged = true;
 					}
-
-					if (mapChipField->GetMapChipTypeByIndex(x, y) == type) {
-						continue;
-					}
-
-					mapChipField->SetMapChipTypeByIndex(x, y, type);
-					mapChanged = true;
 				}
 			}
 
@@ -369,23 +388,9 @@ bool MapEditorController::UpdateMapEditing(
 
 		if (canEditMap && ImGui::IsMouseDown(0)) {
 
-			MapChipType type = MapChipType::kBlank;
-
-			if (editMapType == 1) {
-				type = MapChipType::kBlock;
-			}
-
-			if (mapChipField->GetMapChipTypeByIndex(mouseX, mouseY) != type) {
-
-				if (type == MapChipType::kBlock && placementData.HasAnyObject(mouseX, mouseY)) {
-					// 何もしない
-				} else {
-
-					mapChipField->SetMapChipTypeByIndex(mouseX, mouseY, type);
-					needsBlockGenerate = true;
-
-					changed = true;
-				}
+			if (ChangeMapChip(mouseX, mouseY, type, placementData, mapChipField)) {
+				needsBlockGenerate = true;
+				changed = true;
 			}
 		}
 	}

@@ -10,6 +10,21 @@ using namespace KamataEngine;
 // マップ衝突
 // ============================================================
 
+// ブロックの境界に接触しているか判定
+bool Player::IsBlockEdge(const Vector3& position, int offsetX, int offsetY) {
+
+	MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(position);
+
+	MapChipType mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
+
+	MapChipType mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex + offsetX, indexSet.yIndex + offsetY);
+
+	return mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock;
+}
+
+// 2つの角のどちらかがブロックの境界に接触しているか判定
+bool Player::IsAnyBlockEdge(const Vector3& first, const Vector3& second, int offsetX, int offsetY) { return IsBlockEdge(first, offsetX, offsetY) || IsBlockEdge(second, offsetX, offsetY); }
+
 void Player::CheckMapCollision(CollisionMapInfo& info) {
 	CheckMapCollisionUp(info);
 	CheckMapCollisionDown(info);
@@ -25,32 +40,11 @@ void Player::CheckMapCollisionUp(CollisionMapInfo& info) {
 	}
 
 	// 移動後の4つの角の座標
-	std::array<Vector3, kNumCorner> positionsNew{};
+	std::array<Vector3, kNumCorner> positionsNew = GetMovedCornerPositions(info.move);
 
-	for (uint32_t i = 0; i < positionsNew.size(); ++i) {
-		positionsNew[i] = CornerPosition(worldTransform_.translation_ + info.move, static_cast<Corner>(i));
-	}
+	bool hit = IsAnyBlockEdge(positionsNew[kLeftTop], positionsNew[kRightTop], 0, 1);
 
-	MapChipType mapChipType;
-	MapChipType mapChipTypeNext;
-	// 真上の当たり判定を行う
-	bool hit = false;
-	// 左上点の判定
 	MapChipField::IndexSet indexSet;
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftTop]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex + 1);
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
-
-	// 右上点の判定
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightTop]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex + 1);
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
 
 	// ブロックにヒット？
 	if (hit) {
@@ -79,34 +73,11 @@ void Player::CheckMapCollisionDown(CollisionMapInfo& info) {
 	}
 
 	// 移動後の4つの角の座標
-	std::array<Vector3, kNumCorner> positionsNew{};
+	std::array<Vector3, kNumCorner> positionsNew = GetMovedCornerPositions(info.move);
 
-	for (uint32_t i = 0; i < positionsNew.size(); ++i) {
-		positionsNew[i] = CornerPosition(worldTransform_.translation_ + info.move, static_cast<Corner>(i));
-	}
+	bool hit = IsAnyBlockEdge(positionsNew[kLeftBottom], positionsNew[kRightBottom], 0, -1);
 
-	MapChipType mapChipType;
-	MapChipType mapChipTypeNext;
-	// 真上の当たり判定を行う
-	bool hit = false;
-	// 左下点の判定
 	MapChipField::IndexSet indexSet;
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftBottom]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex - 1);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
-
-	// 右下点の判定
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightBottom]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex - 1);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
 
 	// ブロックにヒット？
 	if (hit) {
@@ -135,35 +106,11 @@ void Player::CheckMapCollisionRight(CollisionMapInfo& info) {
 	}
 
 	// 移動後の4つの角の座標
-	std::array<Vector3, kNumCorner> positionsNew{};
+	std::array<Vector3, kNumCorner> positionsNew = GetMovedCornerPositions(info.move);
 
-	for (uint32_t i = 0; i < positionsNew.size(); ++i) {
-		positionsNew[i] = CornerPosition(worldTransform_.translation_ + info.move, static_cast<Corner>(i));
-	}
+	bool hit = IsAnyBlockEdge(positionsNew[kRightTop], positionsNew[kRightBottom], -1, 0);
 
-	MapChipType mapChipType;
-	MapChipType mapChipTypeNext;
-	// 真上の当たり判定を行う
-	bool hit = false;
-
-	// 右上点の判定
 	MapChipField::IndexSet indexSet;
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightTop]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex - 1, indexSet.yIndex);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
-
-	// 右下点の判定
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightBottom]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex - 1, indexSet.yIndex);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
 
 	// ブロックにヒット？
 	if (hit) {
@@ -193,35 +140,11 @@ void Player::CheckMapCollisionLeft(CollisionMapInfo& info) {
 	}
 
 	// 移動後の4つの角の座標
-	std::array<Vector3, kNumCorner> positionsNew{};
+	std::array<Vector3, kNumCorner> positionsNew = GetMovedCornerPositions(info.move);
 
-	for (uint32_t i = 0; i < positionsNew.size(); ++i) {
-		positionsNew[i] = CornerPosition(worldTransform_.translation_ + info.move, static_cast<Corner>(i));
-	}
+	bool hit = IsAnyBlockEdge(positionsNew[kLeftTop], positionsNew[kLeftBottom], 1, 0);
 
-	MapChipType mapChipType;
-	MapChipType mapChipTypeNext;
-	// 真上の当たり判定を行う
-	bool hit = false;
-
-	// 左上点の判定
 	MapChipField::IndexSet indexSet;
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftTop]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex + 1, indexSet.yIndex);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
-
-	// 左下点の判定
-	indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftBottom]);
-	mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-	mapChipTypeNext = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex + 1, indexSet.yIndex);
-	// 隣接セルがともにブロックであればヒット
-	if (mapChipType == MapChipType::kBlock && mapChipTypeNext != MapChipType::kBlock) {
-		hit = true;
-	}
 
 	// ブロックにヒット？
 	if (hit) {
@@ -255,6 +178,18 @@ Vector3 Player::CornerPosition(const Vector3& center, Corner corner) {
 	return center + offsetTable[static_cast<uint32_t>(corner)];
 }
 
+// 移動後の4つの角の座標を取得
+std::array<Vector3, Player::kNumCorner> Player::GetMovedCornerPositions(const Vector3& move) {
+
+	std::array<Vector3, kNumCorner> positions{};
+
+	for (uint32_t i = 0; i < positions.size(); ++i) {
+		positions[i] = CornerPosition(worldTransform_.translation_ + move, static_cast<Corner>(i));
+	}
+
+	return positions;
+}
+
 void Player::UpdateOnGround(const CollisionMapInfo& info) {
 
 	if (onGround_) {
@@ -264,29 +199,17 @@ void Player::UpdateOnGround(const CollisionMapInfo& info) {
 		} else {
 
 			// 移動後の4つの角の座標
-			std::array<Vector3, kNumCorner> positionsNew{};
+			std::array<Vector3, kNumCorner> positionsNew = GetMovedCornerPositions(info.move);
 
-			for (uint32_t i = 0; i < positionsNew.size(); ++i) {
-				positionsNew[i] = CornerPosition(worldTransform_.translation_ + info.move, static_cast<Corner>(i));
-			}
+			// 足元の位置にブロックがあるか判定
+			auto isBlockAtPosition = [&](const Vector3& position) {
+				MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(position);
 
-			MapChipType mapChipType;
-			// 真下の当たり判定を行う
-			bool hit = false;
-			// 左下点の判定
-			MapChipField::IndexSet indexSet;
-			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kLeftBottom] + Vector3(0, groundSearchHeight_, 0));
-			mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-			if (mapChipType == MapChipType::kBlock) {
-				hit = true;
-			}
+				return mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex) == MapChipType::kBlock;
+			};
 
-			// 右下点の判定
-			indexSet = mapChipField_->GetMapChipIndexSetByPosition(positionsNew[kRightBottom] + Vector3(0, groundSearchHeight_, 0));
-			mapChipType = mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex);
-			if (mapChipType == MapChipType::kBlock) {
-				hit = true;
-			}
+			// 左右の足元を判定
+			bool hit = isBlockAtPosition(positionsNew[kLeftBottom] + Vector3(0, groundSearchHeight_, 0)) || isBlockAtPosition(positionsNew[kRightBottom] + Vector3(0, groundSearchHeight_, 0));
 
 			// 落下なら空中状態に切り替え
 			if (!hit) {

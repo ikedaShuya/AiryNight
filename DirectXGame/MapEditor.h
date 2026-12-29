@@ -73,6 +73,34 @@ public:
 	int GetRangeEndX() const { return rangeEndX_; }
 	int GetRangeEndY() const { return rangeEndY_; }
 
+	// 選択範囲の座標
+	struct RangeBounds {
+		int minX;
+		int maxX;
+		int minY;
+		int maxY;
+	};
+
+	// 選択範囲を取得（座標の大小を揃える）
+	RangeBounds GetRangeBounds() const {
+
+		RangeBounds bounds{rangeStartX_, rangeEndX_, rangeStartY_, rangeEndY_};
+
+		if (bounds.minX > bounds.maxX) {
+			int temp = bounds.minX;
+			bounds.minX = bounds.maxX;
+			bounds.maxX = temp;
+		}
+
+		if (bounds.minY > bounds.maxY) {
+			int temp = bounds.minY;
+			bounds.minY = bounds.maxY;
+			bounds.maxY = temp;
+		}
+
+		return bounds;
+	}
+
 	// 保存完了メッセージの時間を減らす
 	void UpdateSaveMessageTimer() {
 		if (saveMessageTimer_ > 0) {

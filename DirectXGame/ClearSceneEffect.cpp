@@ -28,6 +28,18 @@ void ClearSceneEffect::Initialize() {
 	}
 }
 
+// CLEAR文字の拡大・縮小を計算
+float ClearSceneEffect::CalculateTitleScale(float t) const {
+
+	if (t < 0.8f) {
+		float ease = t / 0.8f;
+		return 0.1f + 5.4f * ease;
+	}
+
+	float ease = (t - 0.8f) / 0.2f;
+	return 5.5f - 0.5f * ease;
+}
+
 float ClearSceneEffect::Update(float finalTitleScale) {
 
 	float scale = finalTitleScale;
@@ -39,13 +51,7 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 
 		float t = static_cast<float>(clearTitleTimer_) / kClearTitleAnimationFrame;
 
-		if (t < 0.8f) {
-			float ease = t / 0.8f;
-			scale = 0.1f + 5.4f * ease;
-		} else {
-			float ease = (t - 0.8f) / 0.2f;
-			scale = 5.5f - 0.5f * ease;
-		}
+		scale = CalculateTitleScale(t);
 	}
 
 	// CLEAR登場後に粒子を発生させる
@@ -54,7 +60,16 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 		clearFlashStarted_ = true;
 	}
 
-	// 粒子の移動と消滅
+	// 粒子とフラッシュの更新
+	UpdateClearParticles();
+	UpdateClearFlash();
+
+	return scale;
+}
+
+// 粒子の移動と消滅
+void ClearSceneEffect::UpdateClearParticles() {
+
 	if (clearParticlesStarted_ && clearParticleTimer_ < kClearParticleFrame) {
 
 		clearParticleTimer_++;
@@ -73,8 +88,11 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 			clearParticles_[i]->SetColor({1.0f, 0.8f, 0.3f, alpha});
 		}
 	}
+}
 
-	// フラッシュ演出
+// フラッシュ演出
+void ClearSceneEffect::UpdateClearFlash() {
+
 	if (clearFlashStarted_ && clearFlashTimer_ < kClearFlashFrame) {
 
 		clearFlashTimer_++;
@@ -87,8 +105,6 @@ float ClearSceneEffect::Update(float finalTitleScale) {
 
 		clearFlashSprite_->SetColor({1.0f, 1.0f, 1.0f, alpha});
 	}
-
-	return scale;
 }
 
 void ClearSceneEffect::Draw() {

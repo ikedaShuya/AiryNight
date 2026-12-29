@@ -182,6 +182,13 @@ void MapEditorController::UpdateParticleDebug(CollisionManager& collisionManager
 
 	ImGui::SetWindowSize(ImVec2(760, 720), ImGuiCond_Always);
 
+	// 最小値と最大値の逆転を防止する共通処理
+	auto correctMinimumMaximum = [](auto& minimum, auto& maximum) {
+		if (maximum < minimum) {
+			maximum = minimum;
+		}
+	};
+
 	ImGui::Text("ATTACK PARTICLE PARAMETERS");
 	ImGui::Separator();
 
@@ -199,18 +206,9 @@ void MapEditorController::UpdateParticleDebug(CollisionManager& collisionManager
 	ImGui::SliderFloat("Attack Rotation Y", &attack.rotationSpeedY, 0.0f, 1.0f);
 	ImGui::SliderFloat("Attack Rotation Z", &attack.rotationSpeedZ, 0.0f, 1.0f);
 
-	// 最小値と最大値の逆転を防止
-	if (attack.maxSpeed < attack.minSpeed) {
-		attack.maxSpeed = attack.minSpeed;
-	}
-
-	if (attack.maxScale < attack.minScale) {
-		attack.maxScale = attack.minScale;
-	}
-
-	if (attack.maxLifeTime < attack.minLifeTime) {
-		attack.maxLifeTime = attack.minLifeTime;
-	}
+	correctMinimumMaximum(attack.minSpeed, attack.maxSpeed);
+	correctMinimumMaximum(attack.minScale, attack.maxScale);
+	correctMinimumMaximum(attack.minLifeTime, attack.maxLifeTime);
 
 	if (ImGui::Button("Reset Attack Parameters", ImVec2(-1.0f, 30.0f))) {
 		attack.count = 12;
@@ -244,14 +242,8 @@ void MapEditorController::UpdateParticleDebug(CollisionManager& collisionManager
 	ImGui::SliderFloat("Death Upward Acceleration", &death.upwardAcceleration, 0.0f, 0.005f);
 	ImGui::SliderFloat("Death Rotation Speed", &death.rotationSpeed, 0.0f, 5.0f);
 
-	// 最小値と最大値の逆転を防止
-	if (death.maxSpeed < death.minSpeed) {
-		death.maxSpeed = death.minSpeed;
-	}
-
-	if (death.maxScale < death.minScale) {
-		death.maxScale = death.minScale;
-	}
+	correctMinimumMaximum(death.minSpeed, death.maxSpeed);
+	correctMinimumMaximum(death.minScale, death.maxScale);
 
 	if (ImGui::Button("Reset Death Parameters", ImVec2(-1.0f, 30.0f))) {
 		death.count = 45;

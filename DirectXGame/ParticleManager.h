@@ -31,6 +31,11 @@ public:
 	// パーティクルをすべて消す
 	void Clear();
 
+	// パーティクル生成の共通処理
+	void AddParticleInternal(
+	    const KamataEngine::Vector3& position, const KamataEngine::Vector3& velocity, const KamataEngine::Vector3& acceleration, const KamataEngine::Vector3& scale,
+	    const KamataEngine::Vector3& rotationVelocity, int lifeTime, const KamataEngine::Vector3* rotation);
+
 private:
 	KamataEngine::Model* model_ = nullptr;
 	KamataEngine::Camera* camera_ = nullptr;

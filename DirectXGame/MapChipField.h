@@ -50,6 +50,10 @@ public:
 	bool SaveMapChipCsv(const std::string& filePath);
 
 private:
+
+	// マップの範囲内か確認する
+	bool IsValidIndex(uint32_t xIndex, uint32_t yIndex) const;
+
 	struct MapChipData {
 		std::vector<std::vector<MapChipType>> data;
 	};

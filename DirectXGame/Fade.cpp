@@ -43,30 +43,33 @@ void Fade::StartFadeIn() {
 	fadeInFinished_ = false;
 }
 
-// フェードアウトの進行処理
-bool Fade::AdvanceFadeOut() {
+// フェード進行の共通処理
+bool Fade::AdvanceProgress() {
 	progress_ += speed_;
 
 	if (progress_ >= 1.0f) {
 		progress_ = 1.0f;
 	}
-
-	alpha_ = progress_;
 
 	return progress_ >= 1.0f;
 }
 
+// フェードアウトの進行処理
+bool Fade::AdvanceFadeOut() {
+	bool finished = AdvanceProgress();
+
+	alpha_ = progress_;
+
+	return finished;
+}
+
 // フェードインの進行処理
 bool Fade::AdvanceFadeIn() {
-	progress_ += speed_;
-
-	if (progress_ >= 1.0f) {
-		progress_ = 1.0f;
-	}
+	bool finished = AdvanceProgress();
 
 	alpha_ = 1.0f - progress_;
 
-	return progress_ >= 1.0f;
+	return finished;
 }
 
 void Fade::Update() {

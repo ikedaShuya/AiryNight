@@ -15,13 +15,14 @@ void GameOverScene::Initialize() {
 	skyDome_ = std::make_unique<SkyDome>();
 	skyDome_->Initialize(modelSkyDome_.get(), &camera_);
 
-	retrySprite_.reset(Sprite::Create(TextureManager::Load("gameover_retry.png"), {640.0f, 570.0f}));
+	// スプライト生成の共通処理
+	auto createSprite = [](std::unique_ptr<Sprite>& sprite, const char* textureName, const Vector2& position) {
+		sprite.reset(Sprite::Create(TextureManager::Load(textureName), position));
+		sprite->SetAnchorPoint({0.5f, 0.5f});
+	};
 
-	hintSprite_.reset(Sprite::Create(TextureManager::Load("gameover_hint.png"), {640.0f, 490.0f}));
-
-	// 画像の中心を基準にする
-	retrySprite_->SetAnchorPoint({0.5f, 0.5f});
-	hintSprite_->SetAnchorPoint({0.5f, 0.5f});
+	createSprite(retrySprite_, "gameover_retry.png", {640.0f, 570.0f});
+	createSprite(hintSprite_, "gameover_hint.png", {640.0f, 490.0f});
 }
 
 void GameOverScene::OnUpdate() {

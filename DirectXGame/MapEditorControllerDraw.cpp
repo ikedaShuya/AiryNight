@@ -18,8 +18,8 @@ using ObjectDrawFunction = void (*)(ImDrawList*, ImVec2, float, float, int, ImU3
 void DrawObjectCircle(ImDrawList* drawList, ImVec2 center, float cellSize, float, int, ImU32 color) { drawList->AddCircleFilled(center, cellSize * 0.45f, color); }
 
 // 敵の描画
-void DrawObjectEnemy(ImDrawList* drawList, ImVec2 center, float cellSize, float, int, ImU32 color) {
-	drawList->AddCircleFilled(center, cellSize * 0.45f, color);
+void DrawObjectEnemy(ImDrawList* drawList, ImVec2 center, float cellSize, float mapStartY, int objectY, ImU32 color) {
+	DrawObjectCircle(drawList, center, cellSize, mapStartY, objectY, color);
 	drawList->AddCircle(center, cellSize * 0.45f, IM_COL32(255, 255, 255, 255), 0, 2.0f);
 }
 
@@ -64,6 +64,18 @@ ObjectDrawFunction GetObjectDrawFunction(StageObjectType type) {
 	return DrawObjectCircle;
 }
 
+// オブジェクトの描画色を取得
+ImU32 GetObjectDrawColor(StageObjectType type, int alpha) {
+
+	const StageObjectTypeData* data = GetStageObjectTypeData(type);
+
+	if (data == nullptr) {
+		return IM_COL32(255, 255, 255, alpha);
+	}
+
+	return IM_COL32(data->red, data->green, data->blue, alpha);
+}
+
 // マップチップの種類と描画色の対応表
 struct MapChipDrawData {
 	MapChipType type;
@@ -75,12 +87,30 @@ constexpr MapChipDrawData kMapChipDrawTable[] = {
     {MapChipType::kBlank, IM_COL32(45, 55,  65,  255)},
 };
 
+// マップチップの描画色を取得
+ImU32 GetMapChipDrawColor(MapChipType type) {
+
+	for (const MapChipDrawData& data : kMapChipDrawTable) {
+		if (data.type == type) {
+			return data.color;
+		}
+	}
+
+	return IM_COL32(45, 55, 65, 255);
+}
+
 void MapEditorController::DrawMap(
     MapEditor& mapEditor, StagePlacementData& placementData, MapChipField* mapChipField, int editorMode, int editMapType, bool canEditMap, bool isHovered, int mouseX, int mouseY, float cellSize,
     ImVec2 mapStart) {
 
 	// マップ描画
 	ImDrawList* drawList = ImGui::GetWindowDrawList();
+
+	// セルの中心座標を取得
+	auto GetCellCenter = [&](int x, int y) -> ImVec2 { return {mapStart.x + (x + 0.5f) * cellSize, mapStart.y + (y + 0.5f) * cellSize}; };
+
+	// セルの左上座標を取得
+	auto GetCellPosition = [&](int x, int y) -> ImVec2 { return {mapStart.x + x * cellSize, mapStart.y + y * cellSize}; };
 
 	// 現在の編集モードを表示
 	if (editorMode == 1) {
@@ -140,21 +170,12 @@ void MapEditorController::DrawMap(
 
 		for (int x = startX; x < endX; x++) {
 
-			ImVec2 p1 = {mapStart.x + x * cellSize, mapStart.y + y * cellSize};
+			ImVec2 p1 = GetCellPosition(x, y);
 			ImVec2 p2 = {p1.x + cellSize, p1.y + cellSize};
 
 			MapChipType chipType = mapChipField->GetMapChipTypeByIndex(x, y);
 
-			// 初期色
-			ImU32 color = IM_COL32(45, 55, 65, 255);
-
-			// 対応表から色を取得
-			for (const MapChipDrawData& data : kMapChipDrawTable) {
-				if (data.type == chipType) {
-					color = data.color;
-					break;
-				}
-			}
+			ImU32 color = GetMapChipDrawColor(chipType);
 
 			drawList->AddRectFilled(p1, p2, color);
 
@@ -165,7 +186,7 @@ void MapEditorController::DrawMap(
 
 	// マウス位置のマスをハイライト
 	if (canEditMap) {
-		ImVec2 p1 = {mapStart.x + mouseX * cellSize, mapStart.y + mouseY * cellSize};
+		ImVec2 p1 = GetCellPosition(mouseX, mouseY);
 
 		ImVec2 p2 = {p1.x + cellSize, p1.y + cellSize};
 
@@ -182,15 +203,9 @@ void MapEditorController::DrawMap(
 			continue;
 		}
 
-		ImVec2 center = {mapStart.x + (object.x + 0.5f) * cellSize, mapStart.y + (object.y + 0.5f) * cellSize};
+		ImVec2 center = GetCellCenter(object.x, object.y);
 
-		const StageObjectTypeData* objectData = GetStageObjectTypeData(object.type);
-
-		ImU32 color = IM_COL32(255, 255, 255, 255);
-
-		if (objectData != nullptr) {
-			color = IM_COL32(objectData->red, objectData->green, objectData->blue, 255);
-		}
+		ImU32 color = GetObjectDrawColor(object.type, 255);
 
 		// 描画関数を取得
 		ObjectDrawFunction drawFunction = GetObjectDrawFunction(object.type);
@@ -204,24 +219,13 @@ void MapEditorController::DrawMap(
 
 		int selectedType = mapEditor.GetSelectedObjectType();
 
-		ImVec2 center = {mapStart.x + (mouseX + 0.5f) * cellSize, mapStart.y + (mouseY + 0.5f) * cellSize};
+		ImVec2 center = GetCellCenter(mouseX, mouseY);
 
 		StageObjectType selectedObjectType = static_cast<StageObjectType>(selectedType);
 
-		const StageObjectTypeData* previewData = GetStageObjectTypeData(selectedObjectType);
+		ImU32 previewColor = GetObjectDrawColor(selectedObjectType, 120);
 
-		ImU32 previewColor = IM_COL32(255, 255, 255, 120);
-
-		if (previewData != nullptr) {
-			previewColor = IM_COL32(previewData->red, previewData->green, previewData->blue, 120);
-		}
-
-		bool canPlaceObject = mapChipField->GetMapChipTypeByIndex(mouseX, mouseY) == MapChipType::kBlank && !placementData.HasAnyObject(mouseX, mouseY);
-
-		if (static_cast<StageObjectType>(selectedType) == StageObjectType::Gate) {
-			canPlaceObject = canPlaceObject && mouseY + 1 < static_cast<int>(mapChipField->GetNumBlockVertical()) && mapChipField->GetMapChipTypeByIndex(mouseX, mouseY + 1) == MapChipType::kBlank &&
-			                 !placementData.HasAnyObject(mouseX, mouseY + 1);
-		}
+		bool canPlaceObject = CanPlaceObject(selectedType, mouseX, mouseY, placementData, mapChipField);
 
 		// 配置できない場所は赤色にする
 		if (!canPlaceObject) {
@@ -238,25 +242,15 @@ void MapEditorController::DrawMap(
 	// 範囲選択中の枠
 	if (mapEditor.IsSelectingMapRange()) {
 
-		int minX = mapEditor.GetRangeStartX();
-		int maxX = mapEditor.GetRangeEndX();
-		int minY = mapEditor.GetRangeStartY();
-		int maxY = mapEditor.GetRangeEndY();
+		const auto bounds = mapEditor.GetRangeBounds();
 
-		if (minX > maxX) {
-			int temp = minX;
-			minX = maxX;
-			maxX = temp;
-		}
+		int minX = bounds.minX;
+		int maxX = bounds.maxX;
+		int minY = bounds.minY;
+		int maxY = bounds.maxY;
 
-		if (minY > maxY) {
-			int temp = minY;
-			minY = maxY;
-			maxY = temp;
-		}
-
-		ImVec2 p1 = {mapStart.x + minX * cellSize, mapStart.y + minY * cellSize};
-		ImVec2 p2 = {mapStart.x + (maxX + 1) * cellSize, mapStart.y + (maxY + 1) * cellSize};
+		ImVec2 p1 = GetCellPosition(minX, minY);
+		ImVec2 p2 = GetCellPosition(maxX + 1, maxY + 1);
 
 		int selectedWidth = maxX - minX + 1;
 		int selectedHeight = maxY - minY + 1;

@@ -161,45 +161,7 @@ bool Player::DrawDebugGui() {
 
 	// 初期値に戻す
 	if (ImGui::Button("Reset Parameters", ImVec2(180, 30))) {
-		acceleration_ = 0.045f;
-		attenuation_ = 0.22f;
-		limitRunSpeed_ = 0.22f;
-
-		gravityAcceleration_ = 0.040f;
-		limitFallSpeed_ = 0.48f;
-		jumpAcceleration_ = 0.52f;
-		jumpBufferFrame_ = 8;
-		maxJumpCount_ = 2;
-
-		width_ = 0.8f;
-		height_ = 0.8f;
-
-		attackFrame_ = 12;
-		attackWidth_ = 1.6f;
-		attackHeight_ = 1.6f;
-		attackOffset_ = 0.7f;
-		swordOffsetX_ = 1.3f;
-
-		damageCoolTimeFrame_ = 60;
-
-		maxHp_ = 20;
-		hp_ = maxHp_;
-		timeTurn_ = 0.16f;
-		attenuationLanding_ = 0.03f;
-		attenuationWall_ = 0.2f;
-		secondJumpFallRate_ = 0.98f;
-		groundSearchHeight_ = 0.06f;
-		collisionBlank_ = 0.04f;
-		wallFallRate_ = 0.9f;
-
-		secondJumpPowerRate_ = 1.0f;
-
-		swordHitboxLength_ = 1.0f;
-		swordHitboxWidth_ = 0.3f;
-		swordHitboxHeight_ = 0.8f;
-		swordHitboxDepth_ = 0.15f;
-		swordHitboxCenterRate_ = 0.25f;
-
+		ResetDebugParameters();
 		changed = true;
 	}
 
@@ -212,4 +174,47 @@ bool Player::DrawDebugGui() {
 	}
 
 	return changed;
+}
+
+// デバッグパラメータを初期値に戻す
+void Player::ResetDebugParameters() {
+
+	acceleration_ = 0.045f;
+	attenuation_ = 0.22f;
+	limitRunSpeed_ = 0.22f;
+
+	gravityAcceleration_ = 0.040f;
+	limitFallSpeed_ = 0.48f;
+	jumpAcceleration_ = 0.52f;
+	jumpBufferFrame_ = 8;
+	maxJumpCount_ = 2;
+
+	width_ = 0.8f;
+	height_ = 0.8f;
+
+	attackFrame_ = 12;
+	attackWidth_ = 1.6f;
+	attackHeight_ = 1.6f;
+	attackOffset_ = 0.7f;
+	swordOffsetX_ = 1.3f;
+
+	damageCoolTimeFrame_ = 60;
+
+	maxHp_ = 20;
+	hp_ = maxHp_;
+	timeTurn_ = 0.16f;
+	attenuationLanding_ = 0.03f;
+	attenuationWall_ = 0.2f;
+	secondJumpFallRate_ = 0.98f;
+	groundSearchHeight_ = 0.06f;
+	collisionBlank_ = 0.04f;
+	wallFallRate_ = 0.9f;
+
+	secondJumpPowerRate_ = 1.0f;
+
+	swordHitboxLength_ = 1.0f;
+	swordHitboxWidth_ = 0.3f;
+	swordHitboxHeight_ = 0.8f;
+	swordHitboxDepth_ = 0.15f;
+	swordHitboxCenterRate_ = 0.25f;
 }

@@ -2,6 +2,20 @@
 
 using namespace KamataEngine;
 
+// 数値を2桁に分解
+static void ConvertToTwoDigits(int value, int& tens, int& ones) {
+	tens = value / 10;
+	ones = value % 10;
+}
+
+// 数字スプライトのレイアウト更新
+void ClearScene::UpdateDigitSpritesLayout(std::unique_ptr<Sprite>* sprites, int digitCount, const float (*positions)[2], const float* size) {
+	for (int i = 0; i < digitCount; i++) {
+		sprites[i]->SetPosition({positions[i][0], positions[i][1]});
+		sprites[i]->SetSize({size[0], size[1]});
+	}
+}
+
 void ClearScene::UpdateLayout() {
 
 	// 単体スプライトのレイアウト反映
@@ -28,22 +42,10 @@ void ClearScene::UpdateLayout() {
 	}
 
 	// プレイ時間の数字
-	const auto& timePosition = layout_.GetTimePosition();
-	const auto& timeSize = layout_.GetTimeSize();
-
-	for (int i = 0; i < kTimeDigitCount; i++) {
-		timeSprites_[i]->SetPosition({timePosition[i][0], timePosition[i][1]});
-		timeSprites_[i]->SetSize({timeSize[0], timeSize[1]});
-	}
+	UpdateDigitSpritesLayout(timeSprites_, kTimeDigitCount, layout_.GetTimePosition(), layout_.GetTimeSize());
 
 	// 撃破数の数字
-	const auto& defeatedPosition = layout_.GetDefeatedPosition();
-	const auto& defeatedSize = layout_.GetDefeatedSize();
-
-	for (int i = 0; i < kDefeatedCountDigitCount; i++) {
-		defeatedCountSprites_[i]->SetPosition({defeatedPosition[i][0], defeatedPosition[i][1]});
-		defeatedCountSprites_[i]->SetSize({defeatedSize[0], defeatedSize[1]});
-	}
+	UpdateDigitSpritesLayout(defeatedCountSprites_, kDefeatedCountDigitCount, layout_.GetDefeatedPosition(), layout_.GetDefeatedSize());
 }
 
 void ClearScene::InitializeSprites(const char* textureFileName) {
@@ -99,11 +101,9 @@ void ClearScene::CalculateTimeDigits() {
 		minutes = 99;
 	}
 
-	// 4桁の数字に分解
-	timeDigits_[0] = minutes / 10;
-	timeDigits_[1] = minutes % 10;
-	timeDigits_[2] = seconds / 10;
-	timeDigits_[3] = seconds % 10;
+	// 分と秒をそれぞれ2桁に分解
+	ConvertToTwoDigits(minutes, timeDigits_[0], timeDigits_[1]);
+	ConvertToTwoDigits(seconds, timeDigits_[2], timeDigits_[3]);
 }
 
 void ClearScene::CalculateDefeatedCountDigits() {
@@ -115,35 +115,29 @@ void ClearScene::CalculateDefeatedCountDigits() {
 		defeatedCount = 99;
 	}
 
-	// 2桁の数字に分解
-	defeatedCountDigits_[0] = defeatedCount / 10;
-	defeatedCountDigits_[1] = defeatedCount % 10;
+	// 2桁に分解
+	ConvertToTwoDigits(defeatedCount, defeatedCountDigits_[0], defeatedCountDigits_[1]);
+}
+
+// 数字スプライトの共通生成
+void ClearScene::InitializeDigitSprites(std::unique_ptr<Sprite>* sprites, const int* digits, int digitCount, const float (*positions)[2], const float* size, const char* digitTextureNames[10]) {
+	for (int i = 0; i < digitCount; i++) {
+		sprites[i].reset(Sprite::Create(TextureManager::Load(digitTextureNames[digits[i]]), {positions[i][0], positions[i][1]}));
+
+		sprites[i]->SetSize({size[0], size[1]});
+	}
 }
 
 void ClearScene::InitializeTimeSprites(const char* digitTextureNames[10]) {
 
 	CalculateTimeDigits();
 
-	const auto& position = layout_.GetTimePosition();
-	const auto& size = layout_.GetTimeSize();
-
-	for (int i = 0; i < kTimeDigitCount; i++) {
-		timeSprites_[i].reset(Sprite::Create(TextureManager::Load(digitTextureNames[timeDigits_[i]]), {position[i][0], position[i][1]}));
-
-		timeSprites_[i]->SetSize({size[0], size[1]});
-	}
+	InitializeDigitSprites(timeSprites_, timeDigits_, kTimeDigitCount, layout_.GetTimePosition(), layout_.GetTimeSize(), digitTextureNames);
 }
 
 void ClearScene::InitializeDefeatedCountSprites(const char* digitTextureNames[10]) {
 
 	CalculateDefeatedCountDigits();
 
-	const auto& position = layout_.GetDefeatedPosition();
-	const auto& size = layout_.GetDefeatedSize();
-
-	for (int i = 0; i < kDefeatedCountDigitCount; i++) {
-		defeatedCountSprites_[i].reset(Sprite::Create(TextureManager::Load(digitTextureNames[defeatedCountDigits_[i]]), {position[i][0], position[i][1]}));
-
-		defeatedCountSprites_[i]->SetSize({size[0], size[1]});
-	}
+	InitializeDigitSprites(defeatedCountSprites_, defeatedCountDigits_, kDefeatedCountDigitCount, layout_.GetDefeatedPosition(), layout_.GetDefeatedSize(), digitTextureNames);
 }

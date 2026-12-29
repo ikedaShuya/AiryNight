@@ -35,6 +35,17 @@ void CameraController::Update() {
 
 	const Vector3& targetVelocity = target_->GetVelocity();
 
+	// カメラ座標を指定範囲内に制限する
+	auto limitPosition = [](float& value, float minimum, float maximum) {
+		if (value < minimum) {
+			value = minimum;
+		}
+
+		if (value > maximum) {
+			value = maximum;
+		}
+	};
+
 	// 追従対象とオフセットと追従対象の速度からカメラの目標座標を計算
 	destination_ = targetWorldTransform.translation_ + targetOffset_ + targetVelocity * velocityBias_;
 
@@ -48,10 +59,9 @@ void CameraController::Update() {
 	camera_->translation_.y = min(camera_->translation_.y, destination_.y + targetMargin.top);
 
 	// 移動範囲制限
-	camera_->translation_.x = max(camera_->translation_.x, movableArea_.left);
-	camera_->translation_.x = min(camera_->translation_.x, movableArea_.right);
-	camera_->translation_.y = max(camera_->translation_.y, movableArea_.bottom);
-	camera_->translation_.y = min(camera_->translation_.y, movableArea_.top);
+	limitPosition(camera_->translation_.x, movableArea_.left, movableArea_.right);
+
+	limitPosition(camera_->translation_.y, movableArea_.bottom, movableArea_.top);
 
 	// カメラシェイク
 	shakeOffset_ = {};

@@ -7,6 +7,48 @@
 #include <cstdio>
 #include <fstream>
 #include <algorithm>
+#include <utility>
+
+// 保存・読み込みで使用するレイアウト項目を順番に処理する
+template<typename Layout, typename Operation> void ProcessLayoutItems(Layout& layout, Operation&& process) {
+
+	process(&layout.clearTitleScale_, 1);
+
+	process(layout.panelPosition_, 2);
+	process(layout.panelSize_, 2);
+
+	process(layout.resultStagePosition_, 2);
+	process(layout.resultStageSize_, 2);
+	process(layout.stageNumberPosition_, 2);
+	process(layout.stageNumberSize_, 2);
+
+	process(layout.resultTimePosition_, 2);
+	process(layout.resultTimeSize_, 2);
+
+	for (auto& position : layout.timePosition_) {
+		process(position, 2);
+	}
+
+	process(layout.timeSize_, 2);
+	process(layout.colonPosition_, 2);
+	process(layout.colonPosition2_, 2);
+	process(layout.colonSize_, 2);
+
+	process(layout.resultDefeatedPosition_, 2);
+	process(layout.resultDefeatedSize_, 2);
+
+	for (auto& position : layout.defeatedPosition_) {
+		process(position, 2);
+	}
+
+	process(layout.defeatedSize_, 2);
+	process(layout.pressSpacePosition_, 2);
+	process(layout.pressSpaceSize_, 2);
+}
+
+template<typename Operation> void ClearSceneLayout::ProcessLayout(Operation&& process) { ProcessLayoutItems(*this, std::forward<Operation>(process)); }
+
+template<typename Operation> void ClearSceneLayout::ProcessLayout(Operation&& process) const { ProcessLayoutItems(*this, std::forward<Operation>(process)); }
 
 // レイアウトの初期値データ
 struct LayoutDefaultData {
@@ -14,44 +56,6 @@ struct LayoutDefaultData {
 	size_t count;
 	float values[2];
 };
-
-// 保存・読み込みの共通処理
-template<typename Operation> void ClearSceneLayout::ProcessLayout(Operation&& process) {
-
-	process(&clearTitleScale_, 1);
-
-	process(panelPosition_, 2);
-	process(panelSize_, 2);
-
-	process(resultStagePosition_, 2);
-	process(resultStageSize_, 2);
-
-	process(stageNumberPosition_, 2);
-	process(stageNumberSize_, 2);
-
-	process(resultTimePosition_, 2);
-	process(resultTimeSize_, 2);
-
-	for (auto& position : timePosition_) {
-		process(position, 2);
-	}
-
-	process(timeSize_, 2);
-	process(colonPosition_, 2);
-	process(colonPosition2_, 2);
-	process(colonSize_, 2);
-
-	process(resultDefeatedPosition_, 2);
-	process(resultDefeatedSize_, 2);
-
-	for (auto& position : defeatedPosition_) {
-		process(position, 2);
-	}
-
-	process(defeatedSize_, 2);
-	process(pressSpacePosition_, 2);
-	process(pressSpaceSize_, 2);
-}
 
 // レイアウトをファイルに保存
 void ClearSceneLayout::Save() const {
@@ -62,9 +66,7 @@ void ClearSceneLayout::Save() const {
 		return;
 	}
 
-	auto& layout = const_cast<ClearSceneLayout&>(*this);
-
-	layout.ProcessLayout([&file](const float* values, int count) {
+	ProcessLayout([&file](const float* values, int count) {
 		for (int i = 0; i < count; i++) {
 			file << values[i] << '\n';
 		}
@@ -130,6 +132,16 @@ void ClearSceneLayout::Reset() {
 		std::copy_n(data.values, data.count, data.target);
 	}
 }
+
+#ifdef USE_IMGUI
+
+// レイアウト項目を編集する
+void EditLayoutItem(const char* label, float* value) { ImGui::DragFloat2(label, value, 1.0f); }
+
+// 数字の表示位置を編集する
+void EditDigitPosition(const char* label, float* position) { ImGui::DragFloat2(label, position, 1.0f); }
+
+#endif
 
 // ImGuiでレイアウトを編集
 void ClearSceneLayout::EditWithImGui() {
@@ -221,7 +233,7 @@ void ClearSceneLayout::EditWithImGui() {
 		for (int i = 0; i < group.itemCount; i++) {
 			const LayoutEditData& item = group.items[i];
 
-			ImGui::DragFloat2(item.label, item.value, 1.0f);
+			EditLayoutItem(item.label, item.value);
 		}
 
 		// 数字の表示位置
@@ -230,7 +242,7 @@ void ClearSceneLayout::EditWithImGui() {
 
 			sprintf_s(label, "%s %d Position", group.digitLabel, i + 1);
 
-			ImGui::DragFloat2(label, group.digitPositions[i], 1.0f);
+			EditDigitPosition(label, group.digitPositions[i]);
 		}
 	}
 

@@ -48,6 +48,9 @@ private:
 
 	void ChangeState(std::unique_ptr<GameStartEffectState> newState);
 
+	// カウントダウン状態を初期化
+	void ResetCountdownState();
+
 	std::unique_ptr<GameStartEffectState> state_;
 	std::unique_ptr<GameStartEffectState> nextState_;
 

@@ -10,6 +10,7 @@
 
 #include <memory>
 #include <vector>
+#include <array>
 
 // ============================================================
 // 前方宣言
@@ -31,6 +32,7 @@ public:
 	void Initialize(KamataEngine::Model* model, KamataEngine::Model* swordModel, KamataEngine::Camera* camera, const KamataEngine::Vector3& position);
 
 	void Update();
+	void UpdatePlayerAction();
 	void Draw() override;
 	bool DrawDebugGui();
 
@@ -118,11 +120,18 @@ public:
 	void AddHpObserver(PlayerHpObserver* observer);
 
 private:
+
+	void ResetDebugParameters();
+
+	void UpdateChargeParticles();
+	void CreateChargeReleaseParticles();
+
 	// ========================================================
 	// 内部処理
 	// ========================================================
 
 	void UpdateTransform();
+	void UpdateStoppedState();
 
 	// --------------------------------------------------------
 	// 8. 内部データ型
@@ -162,6 +171,13 @@ private:
 
 	KamataEngine::Vector3 CornerPosition(const KamataEngine::Vector3& center, Corner corner);
 
+	std::array<KamataEngine::Vector3, kNumCorner> GetMovedCornerPositions(const KamataEngine::Vector3& move);
+
+	// ブロックの境界に接触しているか判定
+	bool IsBlockEdge(const KamataEngine::Vector3& position, int offsetX, int offsetY);
+
+	bool IsAnyBlockEdge(const KamataEngine::Vector3& first, const KamataEngine::Vector3& second, int offsetX, int offsetY);
+
 	void UpdateOnGround(const CollisionMapInfo& info);
 	void UpdateOnWall(const CollisionMapInfo& info);
 
@@ -169,6 +185,7 @@ private:
 	// 11. 攻撃・ダメージ処理
 	// --------------------------------------------------------
 	void ProcessAttack();
+	void StartAttack(bool charged);
 	void TakeDamage(int damage);
 
 	// ========================================================

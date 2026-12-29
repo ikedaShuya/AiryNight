@@ -21,6 +21,8 @@ public:
 	bool AdvanceFadeOut();
 	bool AdvanceFadeIn();
 
+	bool AdvanceProgress();
+
 private:
 	// 星の数
 	static const int kStarCount = 12;

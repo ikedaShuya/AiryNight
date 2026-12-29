@@ -9,12 +9,23 @@ bool StagePlacementDataSaver::Save(int stageNumber, const StagePlacementData& pl
 	OutputDebugStringA(("保存するオブジェクト数: " + std::to_string(placementData.GetObjects().size()) + "\n").c_str());
 	std::string stageNumberText = std::to_string(stageNumber);
 
+	// CSVファイルを開く共通処理
+	auto openFile = [](std::ofstream& file, const std::string& path, const char* errorMessage) {
+		file.open(path);
+
+		if (!file.is_open()) {
+			OutputDebugStringA(errorMessage);
+			return false;
+		}
+
+		return true;
+	};
+
 	// 敵の配置を保存
 	std::string enemyFilePath = "Resources/enemies" + stageNumberText + ".csv";
+	std::ofstream enemyFile;
 
-	std::ofstream enemyFile(enemyFilePath);
-	if (!enemyFile.is_open()) {
-		OutputDebugStringA("敵CSVを開けませんでした\n");
+	if (!openFile(enemyFile, enemyFilePath, "敵CSVを開けませんでした\n")) {
 		return false;
 	}
 
@@ -25,10 +36,9 @@ bool StagePlacementDataSaver::Save(int stageNumber, const StagePlacementData& pl
 
 	// プレイヤーの配置を保存
 	std::string playerFilePath = "Resources/player" + stageNumberText + ".csv";
+	std::ofstream playerFile;
 
-	std::ofstream playerFile(playerFilePath);
-	if (!playerFile.is_open()) {
-		OutputDebugStringA("プレイヤーCSVを開けませんでした\n");
+	if (!openFile(playerFile, playerFilePath, "プレイヤーCSVを開けませんでした\n")) {
 		return false;
 	}
 
@@ -37,10 +47,9 @@ bool StagePlacementDataSaver::Save(int stageNumber, const StagePlacementData& pl
 
 	// ゴールの配置を保存
 	std::string flagFilePath = "Resources/flag" + stageNumberText + ".csv";
+	std::ofstream flagFile;
 
-	std::ofstream flagFile(flagFilePath);
-	if (!flagFile.is_open()) {
-		OutputDebugStringA("ゴールCSVを開けませんでした\n");
+	if (!openFile(flagFile, flagFilePath, "ゴールCSVを開けませんでした\n")) {
 		return false;
 	}
 
@@ -49,10 +58,9 @@ bool StagePlacementDataSaver::Save(int stageNumber, const StagePlacementData& pl
 
 	// すべての配置物を保存
 	std::string objectFilePath = "Resources/stageObjects" + stageNumberText + ".csv";
-	std::ofstream objectFile(objectFilePath);
+	std::ofstream objectFile;
 
-	if (!objectFile.is_open()) {
-		OutputDebugStringA("配置物CSVを開けませんでした\n");
+	if (!openFile(objectFile, objectFilePath, "配置物CSVを開けませんでした\n")) {
 		return false;
 	}
 

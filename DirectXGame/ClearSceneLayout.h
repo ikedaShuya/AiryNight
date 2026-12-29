@@ -58,6 +58,9 @@ private:
 
 	// 保存・読み込みの共通処理
 	template<typename Operation> void ProcessLayout(Operation&& process);
+	template<typename Operation> void ProcessLayout(Operation&& process) const;
+
+	template<typename Layout, typename Operation> friend void ProcessLayoutItems(Layout& layout, Operation&& process);
 
 	// CLEARモデル
 	float clearTitleScale_ = 0.0f;

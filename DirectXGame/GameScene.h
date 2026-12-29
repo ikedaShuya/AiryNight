@@ -87,6 +87,9 @@ private:
 	void UpdateGate();
 	void UpdateDefeatedEnemyCount();
 
+	// 共通更新処理
+	void UpdateCommonState();
+
 	// ゲート配置
 	bool ApplyGatePlacement();
 

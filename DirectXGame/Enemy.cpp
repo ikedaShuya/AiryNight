@@ -157,48 +157,38 @@ void Enemy::CheckMapCollisionX(float& moveX) {
 		return;
 	}
 
+	// 壁との当たり判定
+	auto checkWall = [&](bool isRight) {
+		for (int i = 0; i < 2; i++) {
+
+			float offsetY = (i == 0) ? -GetParameters().height / 2.0f : GetParameters().height / 2.0f;
+
+			float direction = isRight ? 1.0f : -1.0f;
+
+			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX + direction * GetParameters().width / 2.0f, offsetY, 0);
+
+			MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);
+
+			if (mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex) == MapChipType::kBlock) {
+
+				MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
+
+				if (isRight) {
+					moveX = rect.left - worldTransform_.translation_.x - (GetParameters().width / 2.0f + GetParameters().blank);
+				} else {
+					moveX = rect.right - worldTransform_.translation_.x + (GetParameters().width / 2.0f + GetParameters().blank);
+				}
+
+				break;
+			}
+		}
+	};
+
 	// 移動方向によって判定する
 	if (moveX > 0.0f) {
-
-		// 右側の壁を調べる
-		for (int i = 0; i < 2; i++) {
-
-			float offsetY = (i == 0) ? -GetParameters().height / 2.0f : GetParameters().height / 2.0f;
-
-			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX + GetParameters().width / 2.0f, offsetY, 0);
-
-			MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);
-
-			if (mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex) == MapChipType::kBlock) {
-
-				MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-
-				moveX = rect.left - worldTransform_.translation_.x - (GetParameters().width / 2.0f + GetParameters().blank);
-
-				break;
-			}
-		}
-
+		checkWall(true);
 	} else if (moveX < 0.0f) {
-
-		// 左側の壁を調べる
-		for (int i = 0; i < 2; i++) {
-
-			float offsetY = (i == 0) ? -GetParameters().height / 2.0f : GetParameters().height / 2.0f;
-
-			Vector3 checkPosition = worldTransform_.translation_ + Vector3(moveX - GetParameters().width / 2.0f, offsetY, 0);
-
-			MapChipField::IndexSet indexSet = mapChipField_->GetMapChipIndexSetByPosition(checkPosition);
-
-			if (mapChipField_->GetMapChipTypeByIndex(indexSet.xIndex, indexSet.yIndex) == MapChipType::kBlock) {
-
-				MapChipField::Rect rect = mapChipField_->GetRectByIndex(indexSet.xIndex, indexSet.yIndex);
-
-				moveX = rect.right - worldTransform_.translation_.x + (GetParameters().width / 2.0f + GetParameters().blank);
-
-				break;
-			}
-		}
+		checkWall(false);
 	}
 }
 

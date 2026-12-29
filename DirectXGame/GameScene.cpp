@@ -30,10 +30,7 @@ void GameScene::UpdateStartState() {
 
 	gameStartEffect_.Update();
 
-	skyDome_->Update();
-
-	UpdateDefeatedEnemyCount();
-
+	UpdateCommonState();
 	UpdateGameObjects();
 
 	// 演出が終わったら操作を許可してプレイ状態へ
@@ -54,9 +51,7 @@ void GameScene::UpdatePlayingState() {
 
 	playTimer_++;
 
-	skyDome_->Update();
-
-	UpdateDefeatedEnemyCount();
+	UpdateCommonState();
 
 	// 門の状態を更新
 	UpdateGate();
@@ -74,6 +69,12 @@ void GameScene::UpdateGameObjects() {
 	CController_->Update();
 	blockManager_.Update();
 	player_->Update();
+}
+
+// ゲーム開始・プレイ中の共通更新
+void GameScene::UpdateCommonState() {
+	skyDome_->Update();
+	UpdateDefeatedEnemyCount();
 }
 
 // ゲーム終了判定

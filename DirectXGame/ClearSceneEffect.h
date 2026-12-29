@@ -14,6 +14,13 @@ public:
 	bool IsFlashFinished() const { return clearFlashTimer_ >= kClearFlashFrame; }
 
 private:
+
+	// CLEAR文字の拡大・縮小を計算
+	float CalculateTitleScale(float t) const;
+
+	void UpdateClearParticles();
+	void UpdateClearFlash();
+
 	// CLEAR文字の登場演出
 	int clearTitleTimer_ = 0;
 	static constexpr int kClearTitleAnimationFrame = 30;

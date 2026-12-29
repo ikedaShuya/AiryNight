@@ -20,6 +20,20 @@ void ParticleManager::Initialize(Model* model, Camera* camera, bool isDeathParti
 // 粒子の生成
 void ParticleManager::AddParticle(const Vector3& position, const Vector3& velocity, const Vector3& acceleration, const Vector3& scale, const Vector3& rotationVelocity, int lifeTime) {
 
+	AddParticleInternal(position, velocity, acceleration, scale, rotationVelocity, lifeTime, nullptr);
+}
+
+// 回転を指定して粒子を生成
+void ParticleManager::AddParticleWithRotation(
+    const Vector3& position, const Vector3& velocity, const Vector3& acceleration, const Vector3& scale, const Vector3& rotationVelocity, const Vector3& rotation, int lifeTime) {
+
+	AddParticleInternal(position, velocity, acceleration, scale, rotationVelocity, lifeTime, &rotation);
+}
+
+// パーティクル生成の共通処理
+void ParticleManager::AddParticleInternal(
+    const Vector3& position, const Vector3& velocity, const Vector3& acceleration, const Vector3& scale, const Vector3& rotationVelocity, int lifeTime, const Vector3* rotation) {
+
 	// 再利用できるパーティクルがなければ生成しない
 	if (particlePool_.empty()) {
 		return;
@@ -30,23 +44,9 @@ void ParticleManager::AddParticle(const Vector3& position, const Vector3& veloci
 
 	particle->Initialize(model_, camera_, position, velocity, acceleration, scale, rotationVelocity, lifeTime, isDeathParticle_);
 
-	particles_.push_back(std::move(particle));
-}
-
-// 回転を指定して粒子を生成
-void ParticleManager::AddParticleWithRotation(
-    const Vector3& position, const Vector3& velocity, const Vector3& acceleration, const Vector3& scale, const Vector3& rotationVelocity, const Vector3& rotation, int lifeTime) {
-
-	if (particlePool_.empty()) {
-		return;
+	if (rotation != nullptr) {
+		particle->SetRotation(*rotation);
 	}
-
-	std::unique_ptr<Particle> particle = std::move(particlePool_.back());
-	particlePool_.pop_back();
-
-	particle->Initialize(model_, camera_, position, velocity, acceleration, scale, rotationVelocity, lifeTime, isDeathParticle_);
-
-	particle->SetRotation(rotation);
 
 	particles_.push_back(std::move(particle));
 }

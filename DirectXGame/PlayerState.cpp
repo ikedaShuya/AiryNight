@@ -14,8 +14,7 @@ std::unique_ptr<PlayerState> PlayerNormalState::Update(Player& player) {
 		return std::make_unique<PlayerDeadState>();
 	}
 
-	player.UpdateMovement();
-	player.UpdateAttack();
+	player.UpdatePlayerAction();
 
 	if (player.IsAttacking()) {
 		return std::make_unique<PlayerAttackState>();
@@ -31,8 +30,7 @@ std::unique_ptr<PlayerState> PlayerAttackState::Update(Player& player) {
 		return std::make_unique<PlayerDeadState>();
 	}
 
-	player.UpdateMovement();
-	player.UpdateAttack();
+	player.UpdatePlayerAction();
 
 	if (!player.IsAttacking()) {
 		return std::make_unique<PlayerNormalState>();

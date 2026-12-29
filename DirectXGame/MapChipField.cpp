@@ -17,6 +17,9 @@ const std::map<std::string, MapChipType> mapChipTable = {
 
 }
 
+// マップの範囲内か確認する
+bool MapChipField::IsValidIndex(uint32_t xIndex, uint32_t yIndex) const { return xIndex < numBlockHorizontal_ && yIndex < numBlockVertical_; }
+
 void MapChipField::ResetMapChipData() {
 	mapChipData_.data.clear();
 	mapChipData_.data.resize(numBlockVertical_);
@@ -120,14 +123,14 @@ void MapChipField::LoadMapChipCsv(const std::string& filePath) {
 }
 
 MapChipType MapChipField::GetMapChipTypeByIndex(uint32_t xIndex, uint32_t yIndex) {
-	if (xIndex >= numBlockHorizontal_ || yIndex >= numBlockVertical_) {
+	if (!IsValidIndex(xIndex, yIndex)) {
 		return MapChipType::kBlank;
 	}
 	return mapChipData_.data[yIndex][xIndex];
 }
 
 Vector3 MapChipField::GetMapChipPositionByIndex(uint32_t xIndex, uint32_t yIndex) {
-	if (xIndex >= numBlockHorizontal_ || yIndex >= numBlockVertical_) {
+	if (!IsValidIndex(xIndex, yIndex)) {
 		return Vector3(0.0f, 0.0f, 0.0f);
 	}
 	return Vector3(kBlockWidth * xIndex, kBlockHeight * (numBlockVertical_ - 1 - yIndex), 0);
@@ -151,7 +154,7 @@ MapChipField::Rect MapChipField::GetRectByIndex(uint32_t xIndex, uint32_t yIndex
 }
 
 void MapChipField::SetMapChipTypeByIndex(uint32_t xIndex, uint32_t yIndex, MapChipType type) {
-	if (xIndex >= numBlockHorizontal_ || yIndex >= numBlockVertical_) {
+	if (!IsValidIndex(xIndex, yIndex)) {
 		return;
 	}
 	mapChipData_.data[yIndex][xIndex] = type;

@@ -37,6 +37,21 @@ void Player::Initialize(Model* model, Model* swordModel, Camera* camera, const V
 	state_ = std::make_unique<PlayerNormalState>();
 }
 
+// 停止状態の更新
+void Player::UpdateStoppedState() {
+	velocity_ = {};
+	isAttacking_ = false;
+
+	WorldTransformUpdate(worldTransform_);
+	WorldTransformUpdate(swordWorldTransform_);
+}
+
+// プレイヤーの基本行動更新
+void Player::UpdatePlayerAction() {
+	UpdateMovement();
+	UpdateAttack();
+}
+
 void Player::Update() {
 
 	if (!state_) {
@@ -45,11 +60,7 @@ void Player::Update() {
 
 	// ゲーム開始演出中は操作・物理処理を停止する
 	if (!isControllable_) {
-		velocity_ = {};
-		isAttacking_ = false;
-
-		WorldTransformUpdate(worldTransform_);
-		WorldTransformUpdate(swordWorldTransform_);
+		UpdateStoppedState();
 		return;
 	}
 
@@ -65,11 +76,7 @@ void Player::Update() {
 
 	// 死亡状態
 	if (state_->IsDead()) {
-		velocity_ = {};
-		isAttacking_ = false;
-
-		WorldTransformUpdate(worldTransform_);
-		WorldTransformUpdate(swordWorldTransform_);
+		UpdateStoppedState();
 		return;
 	}
 

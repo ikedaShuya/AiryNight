@@ -9,41 +9,31 @@ using namespace KamataEngine;
 // 攻撃・コンボ
 // ============================================================
 
+// 攻撃開始時の初期化
+void Player::StartAttack(bool charged) {
+	isAttacking_ = true;
+	isChargedAttack_ = charged;
+
+	comboStep_ = charged ? 0 : 1;
+	comboQueued_ = false;
+	attackTimer_ = charged ? kChargedAttackFrame : attackFrame_;
+
+	attackStartedInAir_ = !onGround_;
+
+	hitEnemies_.clear();
+}
+
 void Player::ProcessAttack() {
 
-	// 溜め攻撃開始
-	if (!isAttacking_ && requestChargedAttack_) {
+	// 攻撃開始
+	if (!isAttacking_ && (requestChargedAttack_ || requestAttack_)) {
+
+		bool charged = requestChargedAttack_;
 
 		requestChargedAttack_ = false;
 		requestAttack_ = false;
 
-		isAttacking_ = true;
-		isChargedAttack_ = true;
-
-		comboStep_ = 0;
-		comboQueued_ = false;
-		attackTimer_ = kChargedAttackFrame;
-
-		attackStartedInAir_ = !onGround_;
-
-		hitEnemies_.clear();
-	}
-
-	// 通常攻撃開始
-	if (!isAttacking_ && requestAttack_) {
-
-		requestAttack_ = false;
-
-		isAttacking_ = true;
-		isChargedAttack_ = false;
-
-		comboStep_ = 1;
-		comboQueued_ = false;
-		attackTimer_ = attackFrame_;
-
-		attackStartedInAir_ = !onGround_;
-
-		hitEnemies_.clear();
+		StartAttack(charged);
 	}
 
 	if (!isAttacking_) {
@@ -110,16 +100,15 @@ void Player::ProcessAttack() {
 	// 攻撃終了
 	if (attackTimer_ <= 0) {
 
+		hitEnemies_.clear();
+		swordWorldTransform_.rotation_.z = 0.0f;
+
 		// 通常攻撃の次のコンボへ
 		if (!isChargedAttack_ && comboQueued_ && comboStep_ < kMaxComboStep) {
 
 			comboStep_++;
 			attackTimer_ = attackFrame_;
-
 			comboQueued_ = false;
-			hitEnemies_.clear();
-
-			swordWorldTransform_.rotation_.z = 0.0f;
 
 		} else {
 
@@ -128,10 +117,6 @@ void Player::ProcessAttack() {
 			comboStep_ = 0;
 			comboQueued_ = false;
 			attackStartedInAir_ = false;
-
-			hitEnemies_.clear();
-
-			swordWorldTransform_.rotation_.z = 0.0f;
 		}
 	}
 }

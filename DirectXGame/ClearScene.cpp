@@ -58,6 +58,44 @@ constexpr StageTextureData kStageTextureTable[] = {
     {3, "countdown_3.png"},
 };
 
+// ステージ番号に対応する画像名を取得
+static const char* GetStageTextureFileName(int stageNumber) {
+
+	for (const StageTextureData& data : kStageTextureTable) {
+		if (data.stageNumber == stageNumber) {
+			return data.textureFileName;
+		}
+	}
+
+	return "countdown_0.png";
+}
+
+// スコアを0～最大値の範囲に制限
+static int LimitScore(int score, int maxScore) {
+
+	if (score < 0) {
+		return 0;
+	}
+
+	if (score > maxScore) {
+		return maxScore;
+	}
+
+	return score;
+}
+
+// 達成率に応じたスコアを計算
+static int CalculateRateScore(int current, int maxValue, int maxScore) {
+
+	if (maxValue <= 0) {
+		return 0;
+	}
+
+	int score = current * maxScore / maxValue;
+
+	return LimitScore(score, maxScore);
+}
+
 // クリア演出状態
 void ClearSceneEffectState::Update(ClearScene& clearScene) {
 
@@ -111,14 +149,7 @@ void ClearScene::Initialize(int stageNumber, int playTimer, int defeatedEnemyCou
 	skyDome_->Initialize(modelSkyDome_.get(), &camera_);
 
 	// ステージ番号から画像を取得
-	const char* textureFileName = "countdown_0.png";
-
-	for (const StageTextureData& data : kStageTextureTable) {
-		if (data.stageNumber == stageNumber_) {
-			textureFileName = data.textureFileName;
-			break;
-		}
-	}
+	const char* textureFileName = GetStageTextureFileName(stageNumber_);
 
 	// エフェクトを基底クラスのポインタに登録
 	effect_ = &clearSceneEffect_;
@@ -146,27 +177,11 @@ void ClearScene::CalculateScore() {
 	int enemyScore = kScorePointData.enemyMaxScore;
 
 	if (totalEnemyCount_ > 0) {
-		enemyScore = defeatedEnemyCount_ * kScorePointData.enemyMaxScore / totalEnemyCount_;
-	}
-
-	if (enemyScore < 0) {
-		enemyScore = 0;
-	}
-
-	if (enemyScore > kScorePointData.enemyMaxScore) {
-		enemyScore = kScorePointData.enemyMaxScore;
+		enemyScore = CalculateRateScore(defeatedEnemyCount_, totalEnemyCount_, kScorePointData.enemyMaxScore);
 	}
 
 	// 残りHPによるスコア
-	int hpScore = remainingHp_ * kScorePointData.hpMaxScore / kScorePointData.hpMaxValue;
-
-	if (hpScore < 0) {
-		hpScore = 0;
-	}
-
-	if (hpScore > kScorePointData.hpMaxScore) {
-		hpScore = kScorePointData.hpMaxScore;
-	}
+	int hpScore = CalculateRateScore(remainingHp_, kScorePointData.hpMaxValue, kScorePointData.hpMaxScore);
 
 	// クリアタイムによるスコア
 	int timeScore = kScorePointData.defaultTimeScore;
@@ -221,6 +236,14 @@ void ClearScene::OnUpdate() {
 	WorldTransformUpdate(worldTransformTitle_);
 }
 
+// スプライト配列を描画
+template<typename T, size_t N> static void DrawSprites(const T (&sprites)[N]) {
+
+	for (const auto& sprite : sprites) {
+		sprite->Draw();
+	}
+}
+
 void ClearScene::OnDraw() {
 
 	Model::PreDraw();
@@ -238,25 +261,17 @@ void ClearScene::OnDraw() {
 
 	// リザルト画面の描画データ
 	Sprite* resultSprites[] = {
-	    resultPanelSprite_.get(), stageNumberSprite_.get(),
-
-	    resultStageSprite_.get(), resultTimeSprite_.get(),  resultDefeatedSprite_.get(), pressSpaceSprite_.get(),
+	    resultPanelSprite_.get(), stageNumberSprite_.get(), resultStageSprite_.get(), resultTimeSprite_.get(), resultDefeatedSprite_.get(), pressSpaceSprite_.get(),
 	};
 
 	// リザルト画面の描画
-	for (Sprite* sprite : resultSprites) {
-		sprite->Draw();
-	}
+	DrawSprites(resultSprites);
 
 	// プレイ時間の数字を描画
-	for (int i = 0; i < kTimeDigitCount; i++) {
-		timeSprites_[i]->Draw();
-	}
+	DrawSprites(timeSprites_);
 
 	// 敵の撃破数を描画
-	for (int i = 0; i < kDefeatedCountDigitCount; i++) {
-		defeatedCountSprites_[i]->Draw();
-	}
+	DrawSprites(defeatedCountSprites_);
 
 	// コロンの描画データ
 	Sprite* colonSprites[] = {
@@ -264,9 +279,7 @@ void ClearScene::OnDraw() {
 	    timeColonDot2Sprite_.get(),
 	};
 
-	for (Sprite* sprite : colonSprites) {
-		sprite->Draw();
-	}
+	DrawSprites(colonSprites);
 
 	Sprite::PostDraw();
 }

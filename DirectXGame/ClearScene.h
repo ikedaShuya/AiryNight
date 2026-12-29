@@ -3,13 +3,14 @@
 #include "ClearSceneEffect.h"
 #include "ClearSceneLayout.h"
 #include "ClearSceneState.h"
-#include "Effect.h"
 #include "KamataEngine.h"
 #include "Math.h"
 #include "Scene.h"
 #include "SkyDome.h"
 
 #include <memory>
+
+class Effect;
 
 class ClearScene : public Scene {
 public:
@@ -58,6 +59,12 @@ private:
 	void InitializeSprites(const char* textureFileName);
 	void InitializeTimeSprites(const char* digitTextureNames[10]);
 	void InitializeDefeatedCountSprites(const char* digitTextureNames[10]);
+
+	// 数字スプライトの共通生成
+	void InitializeDigitSprites(std::unique_ptr<KamataEngine::Sprite>* sprites, const int* digits, int digitCount, const float (*positions)[2], const float* size, const char* digitTextureNames[10]);
+
+	// 数字スプライトのレイアウト更新
+	void UpdateDigitSpritesLayout(std::unique_ptr<KamataEngine::Sprite>* sprites, int digitCount, const float (*positions)[2], const float* size);
 
 	// リザルト計算
 	void CalculateScore();

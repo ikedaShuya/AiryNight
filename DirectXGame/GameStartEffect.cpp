@@ -38,29 +38,33 @@ void GameStartGoState::Update(GameStartEffect& effect) { effect.countdownNumber_
 // 状態変更
 void GameStartEffect::ChangeState(std::unique_ptr<GameStartEffectState> newState) { nextState_ = std::move(newState); }
 
-// 初期化
-void GameStartEffect::Initialize() {
-	const Vector2 screenCenter = {640.0f, 360.0f};
-	const Vector2 anchorPoint = {0.5f, 0.5f};
-
-	// カウントダウン画像を読み込む
-	countdown3Sprite_.reset(Sprite::Create(TextureManager::Load("countdown_3.png"), screenCenter));
-	countdown2Sprite_.reset(Sprite::Create(TextureManager::Load("countdown_2.png"), screenCenter));
-	countdown1Sprite_.reset(Sprite::Create(TextureManager::Load("countdown_1.png"), screenCenter));
-	countdownGoSprite_.reset(Sprite::Create(TextureManager::Load("countdown_go.png"), screenCenter));
-
-	// 画像の中心を画面中央に合わせる
-	countdown3Sprite_->SetAnchorPoint(anchorPoint);
-	countdown2Sprite_->SetAnchorPoint(anchorPoint);
-	countdown1Sprite_->SetAnchorPoint(anchorPoint);
-	countdownGoSprite_->SetAnchorPoint(anchorPoint);
-
-	// 初期状態を設定
+// カウントダウン状態を初期化
+void GameStartEffect::ResetCountdownState() {
 	state_ = std::make_unique<GameStartStagePreviewState>();
 	nextState_.reset();
 
 	timer_ = 0;
 	countdownNumber_ = 0;
+}
+
+// 初期化
+void GameStartEffect::Initialize() {
+	const Vector2 screenCenter = {640.0f, 360.0f};
+	const Vector2 anchorPoint = {0.5f, 0.5f};
+
+	// カウントダウン画像を生成
+	auto createCountdownSprite = [&](std::unique_ptr<Sprite>& sprite, const char* textureName) {
+		sprite.reset(Sprite::Create(TextureManager::Load(textureName), screenCenter));
+		sprite->SetAnchorPoint(anchorPoint);
+	};
+
+	createCountdownSprite(countdown3Sprite_, "countdown_3.png");
+	createCountdownSprite(countdown2Sprite_, "countdown_2.png");
+	createCountdownSprite(countdown1Sprite_, "countdown_1.png");
+	createCountdownSprite(countdownGoSprite_, "countdown_go.png");
+
+	// 初期状態を設定
+	ResetCountdownState();
 }
 
 // 更新
@@ -88,13 +92,7 @@ void GameStartEffect::Update() {
 	}
 }
 
-void GameStartEffect::Restart() {
-	timer_ = 0;
-	countdownNumber_ = 0;
-
-	state_ = std::make_unique<GameStartStagePreviewState>();
-	nextState_.reset();
-}
+void GameStartEffect::Restart() { ResetCountdownState(); }
 
 // 描画
 void GameStartEffect::Draw() {
