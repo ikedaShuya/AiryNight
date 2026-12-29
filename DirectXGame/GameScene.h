@@ -145,18 +145,18 @@ private:
 
 	// プレイヤー
 	std::unique_ptr<Player> player_;
-	KamataEngine::Model* modelPlayer_ = nullptr;
-	KamataEngine::Model* swordModel_ = nullptr;
+	std::unique_ptr<KamataEngine::Model> modelPlayer_;
+	std::unique_ptr<KamataEngine::Model> swordModel_;
 
 	// マップ・ブロック
 	std::unique_ptr<MapChipField> mapChipField_;
-	KamataEngine::Model* modelBlock_ = nullptr;
+	std::unique_ptr<KamataEngine::Model> modelBlock_;
 
 	// カメラ・背景
 	KamataEngine::Camera camera_;
 	std::unique_ptr<CameraController> CController_;
 	std::unique_ptr<SkyDome> skyDome_;
-	KamataEngine::Model* modelSkyDome_ = nullptr;
+	std::unique_ptr<KamataEngine::Model> modelSkyDome_;
 
 	// パーティクル・エフェクト用リソース
 	ParticleManager particleManager_;
@@ -166,7 +166,8 @@ private:
 	ParticleManager* particleManagers_[3] = {&particleManager_, &deathParticleManager_, &chargeParticleManager_};
 
 	DashAfterimage dashAfterimage_;
-	KamataEngine::Model* modelParticle_ = nullptr;
+	std::unique_ptr<KamataEngine::Model> modelParticle_;
+	std::unique_ptr<KamataEngine::Model> modelEnemy_;
 
 	// 演出
 	GameStartEffect gameStartEffect_;
@@ -174,11 +175,11 @@ private:
 	GameOverEffect gameOverEffect_;
 	ShockwaveEffect shockwaveEffect_;
 	Effect* effects_[3] = {};
-	KamataEngine::Model* modelShockwave_ = nullptr;
+	std::unique_ptr<KamataEngine::Model> modelShockwave_;
 
 	// UI
 	HpBar hpBar_;
-	KamataEngine::Sprite* controlsSprite_ = nullptr;
+	std::unique_ptr<KamataEngine::Sprite> controlsSprite_;
 
 	// ゲーム進行情報
 	int playTimer_ = 0;

@@ -1,7 +1,9 @@
 #pragma once
 
-#include "KamataEngine.h"
 #include "Effect.h"
+#include "KamataEngine.h"
+
+#include <memory>
 
 class GameClearEffect : public Effect {
 public:
@@ -54,5 +56,5 @@ private:
 	float flashAlpha_ = 1.0f;
 
 	// フラッシュ用スプライト
-	KamataEngine::Sprite* flashSprite_ = nullptr;
+	std::unique_ptr<KamataEngine::Sprite> flashSprite_;
 };

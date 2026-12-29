@@ -4,7 +4,7 @@ using namespace KamataEngine;
 
 // 初期化
 void GameClearEffect::Initialize() {
-	flashSprite_ = Sprite::Create(TextureManager::Load("white1x1.png"), {0.0f, 0.0f});
+	flashSprite_.reset(Sprite::Create(TextureManager::Load("white1x1.png"), {0.0f, 0.0f}));
 	flashSprite_->SetSize({1280.0f, 720.0f});
 	flashSprite_->SetColor({1.0f, 1.0f, 1.0f, 0.0f});
 }
@@ -57,7 +57,7 @@ void GameClearEffect::Draw() {
 }
 
 // 終了
-GameClearEffect::~GameClearEffect() { delete flashSprite_; }
+GameClearEffect::~GameClearEffect() = default;
 
 // パラメータ初期化
 void GameClearEffect::ResetParameters() {

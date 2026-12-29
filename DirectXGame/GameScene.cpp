@@ -198,24 +198,24 @@ void GameScene::Initialize(int stageNumber) {
 void GameScene::InitializeResources() {
 
 	// モデルデータの生成
-	modelBlock_ = Model::CreateFromOBJ("cube", true);
-	modelShockwave_ = Model::CreateFromOBJ("shockwave", true);
-	modelParticle_ = Model::CreateFromOBJ("plane", true);
+	modelBlock_.reset(Model::CreateFromOBJ("cube", true));
+	modelShockwave_.reset(Model::CreateFromOBJ("shockwave", true));
+	modelParticle_.reset(Model::CreateFromOBJ("plane", true));
 
 	// ブロックの初期化
-	blockManager_.Initialize(modelBlock_);
+	blockManager_.Initialize(modelBlock_.get());
 
 	// 衝撃波の初期化
-	shockwaveEffect_.Initialize(modelShockwave_, &camera_);
+	shockwaveEffect_.Initialize(modelShockwave_.get(), &camera_);
 
 	// パーティクルの初期化
-	particleManager_.Initialize(modelParticle_, &camera_);
+	particleManager_.Initialize(modelParticle_.get(), &camera_);
 
 	// 敵撃破用の立体パーティクルを初期化
-	deathParticleManager_.Initialize(modelBlock_, &camera_, true);
+	deathParticleManager_.Initialize(modelBlock_.get(), &camera_, true);
 
 	// 溜め攻撃用パーティクルを初期化
-	chargeParticleManager_.Initialize(modelParticle_, &camera_);
+	chargeParticleManager_.Initialize(modelParticle_.get(), &camera_);
 }
 
 // ゲーム内エフェクトを初期化
@@ -236,11 +236,11 @@ void GameScene::InitializeEffects() {
 void GameScene::InitializePlayer() {
 
 	// プレイヤーモデルの生成
-	modelPlayer_ = Model::CreateFromOBJ("player", true);
-	swordModel_ = Model::CreateFromOBJ("sword", true);
+	modelPlayer_.reset(Model::CreateFromOBJ("player", true));
+	swordModel_.reset(Model::CreateFromOBJ("sword", true));
 
 	// ダッシュ残像の初期化
-	dashAfterimage_.Initialize(modelPlayer_, &camera_);
+	dashAfterimage_.Initialize(modelPlayer_.get(), &camera_);
 
 	// プレイヤーの生成
 	player_ = std::make_unique<Player>();
@@ -249,7 +249,7 @@ void GameScene::InitializePlayer() {
 	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
 
 	// プレイヤーの初期化
-	player_->Initialize(modelPlayer_, swordModel_, &camera_, playerPosition);
+	player_->Initialize(modelPlayer_.get(), swordModel_.get(), &camera_, playerPosition);
 
 	// プレイヤーに必要なオブジェクトを設定
 	player_->SetMapChipField(mapChipField_.get());
@@ -290,7 +290,8 @@ void GameScene::OutputStageDebugInfo() {
 void GameScene::InitializeEnemies() {
 
 	// 敵のモデルを生成して初期化
-	enemyManager_.Initialize(Model::CreateFromOBJ("enemy", true), &camera_);
+	modelEnemy_.reset(Model::CreateFromOBJ("enemy", true));
+	enemyManager_.Initialize(modelEnemy_.get(), &camera_);
 
 	// 敵を生成
 	GenerateEnemies();
@@ -322,12 +323,12 @@ void GameScene::InitializeHpBar() {
 void GameScene::InitializePresentation() {
 
 	// スカイドームの初期化
-	modelSkyDome_ = Model::CreateFromOBJ("sky", true);
+	modelSkyDome_.reset(Model::CreateFromOBJ("sky", true));
 	skyDome_ = std::make_unique<SkyDome>();
-	skyDome_->Initialize(modelSkyDome_, &camera_);
+	skyDome_->Initialize(modelSkyDome_.get(), &camera_);
 
 	// 操作説明のスプライトを生成
-	controlsSprite_ = Sprite::Create(TextureManager::Load("controls.png"), {960.0f, 0.0f});
+	controlsSprite_.reset(Sprite::Create(TextureManager::Load("controls.png"), {960.0f, 0.0f}));
 }
 
 // ヒットストップを更新
@@ -427,7 +428,7 @@ void GameScene::DrawWorld() {
 	skyDome_->Draw();
 
 	blockManager_.Draw(camera_);
-	goal_.Draw(modelBlock_, camera_);
+	goal_.Draw(modelBlock_.get(), camera_);
 	player_->Draw();
 	enemyManager_.Draw();
 }
@@ -454,27 +455,14 @@ void GameScene::DrawUI() {
 	}
 }
 
-GameScene::~GameScene() {
-
-	// モデルデータの解放
-	delete swordModel_;
-	delete modelPlayer_;
-	delete modelBlock_;
-	delete modelParticle_;
-
-	delete modelSkyDome_;
-
-	// スプライトの解放
-	delete controlsSprite_;
-
-	delete modelShockwave_;
-}
+GameScene::~GameScene() = default;
 
 void GameScene::GenerateBlocks() { blockManager_.Generate(mapChipField_.get()); }
 
 void GameScene::GenerateEnemies() { enemyManager_.Generate(stagePlacementData_, mapChipField_.get()); }
 
 void GameScene::RestartGame() {
+
 	// プレイヤーを初期位置に戻す
 	Vector3 playerPosition = mapChipField_->GetMapChipPositionByIndex(stagePlacementData_.GetPlayerX(), stagePlacementData_.GetPlayerY());
 
@@ -523,9 +511,9 @@ void GameScene::ResetGameResult() {
 // パーティクルと戦闘演出をリセット
 void GameScene::ResetEffects() {
 
-	for (ParticleManager* manager : particleManagers_) {
-		manager->Clear();
-	}
+	particleManager_.Clear();
+	deathParticleManager_.Clear();
+	chargeParticleManager_.Clear();
 
 	dashAfterimage_.Clear();
 	shockwaveEffect_.Reset();
